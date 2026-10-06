@@ -1,5 +1,9 @@
 package com.influencer.business.config;
 
+import com.influencer.business.core.application.port.out.BusinessProfileRepositoryPort;
+import com.influencer.business.core.application.port.out.IdentityLinkPort;
+import com.influencer.business.core.application.service.BusinessProfileManagementService;
+import com.influencer.business.core.application.service.BusinessProfileQueryService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -15,5 +19,18 @@ public class UseCaseConfig {
     @Bean
     Clock clock() {
         return Clock.systemUTC();
+    }
+
+    @Bean
+    BusinessProfileManagementService businessProfileManagementService(
+            BusinessProfileRepositoryPort repository,
+            IdentityLinkPort identityLinkPort,
+            Clock clock) {
+        return new BusinessProfileManagementService(repository, identityLinkPort, clock);
+    }
+
+    @Bean
+    BusinessProfileQueryService businessProfileQueryService(BusinessProfileRepositoryPort repository) {
+        return new BusinessProfileQueryService(repository);
     }
 }

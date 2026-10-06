@@ -1,0 +1,12 @@
+databaseChangeLog:
+  # Thêm cột optimistic-lock — IF NOT EXISTS để chạy lại được trên DB dev
+  # đã có bảng (khớp cách 001 xử lý ddl-auto update của bản Maven cũ).
+  - changeSet:
+      id: 002-add-version-column
+      author: business-service
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: >
+              ALTER TABLE business_profiles
+                ADD COLUMN IF NOT EXISTS version bigint NOT NULL DEFAULT 0;

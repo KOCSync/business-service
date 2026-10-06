@@ -1,0 +1,20 @@
+databaseChangeLog:
+  # IF NOT EXISTS để chạy được trên business_db đã có bảng do ddl-auto update
+  # của bản Maven cũ tạo ra (khớp y hệt schema thật: xem README/Nghiệp vụ).
+  - changeSet:
+      id: 001-create-business-profiles
+      author: business-service
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: >
+              CREATE TABLE IF NOT EXISTS business_profiles (
+                id uuid NOT NULL,
+                company_name varchar(255) NOT NULL,
+                tax_code varchar(255),
+                industry varchar(255),
+                address text,
+                created_at timestamp(6) without time zone NOT NULL,
+                updated_at timestamp(6) without time zone NOT NULL,
+                CONSTRAINT business_profiles_pkey PRIMARY KEY (id)
+              );

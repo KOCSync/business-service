@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/changes/001-create-business-profiles.yaml
+  - include:
+      file: db/changelog/changes/002-add-version-column.yaml
+  - include:
+      file: db/changelog/changes/003-unique-tax-code.yaml
