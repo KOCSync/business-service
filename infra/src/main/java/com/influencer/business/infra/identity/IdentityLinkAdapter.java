@@ -38,8 +38,14 @@ public class IdentityLinkAdapter implements IdentityLinkPort {
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientResponseException e) {
+            // Truncate body upstream — khong de response loi chi tiet cua identity
+            // (co the chua cau truc noi bo) lan ra ProblemDetail tra ve client.
+            String upstream = e.getResponseBodyAsString();
+            if (upstream != null && upstream.length() > 200) {
+                upstream = upstream.substring(0, 200);
+            }
             throw new IdentityLinkException(
-                    "Tạo hồ sơ xong nhưng tự link thất bại: " + e.getResponseBodyAsString(), e);
+                    "Tạo hồ sơ xong nhưng tự link thất bại: " + upstream, e);
         } catch (RestClientException e) {
             throw new IdentityLinkException(
                     "Tạo hồ sơ xong nhưng identity-service không khả dụng để tự link", e);

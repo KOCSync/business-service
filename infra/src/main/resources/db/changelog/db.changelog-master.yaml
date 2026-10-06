@@ -5,3 +5,7 @@ databaseChangeLog:
       file: db/changelog/changes/002-add-version-column.yaml
   - include:
       file: db/changelog/changes/003-unique-tax-code.yaml
+  - include:
+      file: db/changelog/changes/004-create-business-invitations.yaml
+  - include:
+      file: db/changelog/changes/005-invitations-unique.yaml

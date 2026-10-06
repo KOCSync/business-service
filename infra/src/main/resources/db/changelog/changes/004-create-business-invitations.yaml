@@ -1,0 +1,17 @@
+databaseChangeLog:
+  # Bang loi moi invite KOC (gate BR-0.1)
+  - changeSet:
+      id: 004-create-business-invitations
+      author: business-service
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: >
+              CREATE TABLE IF NOT EXISTS business_invitations (
+                id uuid NOT NULL,
+                business_profile_id uuid NOT NULL,
+                koc_id uuid NOT NULL,
+                status varchar(32) NOT NULL,
+                created_at timestamp(6) without time zone NOT NULL,
+                CONSTRAINT business_invitations_pkey PRIMARY KEY (id)
+              );

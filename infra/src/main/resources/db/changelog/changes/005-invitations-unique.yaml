@@ -1,0 +1,15 @@
+databaseChangeLog:
+  # Chong invite trung do race (TOCTOU) — 2 request dong thoi insert 2 dong trung
+  - changeSet:
+      id: 005-invitations-unique
+      author: business-service
+      changes:
+        - createIndex:
+            tableName: business_invitations
+            indexName: uk_business_invitations_profile_koc
+            unique: true
+            columns:
+              - column:
+                  name: business_profile_id
+              - column:
+                  name: koc_id

@@ -6,6 +6,7 @@ import com.influencer.business.core.domain.exception.DomainRuleViolationExceptio
 import com.influencer.business.core.domain.exception.IdentityLinkException;
 import com.influencer.business.core.domain.exception.OperationNotPermittedException;
 import com.influencer.business.core.domain.exception.TaxCodeAlreadyUsedException;
+import com.influencer.business.core.domain.exception.UpstreamServiceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -28,6 +29,8 @@ public class GlobalExceptionHandler {
             OperationNotPermittedException.class, HttpStatus.FORBIDDEN,
             DomainRuleViolationException.class, HttpStatus.UNPROCESSABLE_ENTITY,
             TaxCodeAlreadyUsedException.class, HttpStatus.CONFLICT,
+            // koc/identity-service khong kha dung — loi ha tang, khong phai bug noi bo (500)
+            UpstreamServiceException.class, HttpStatus.BAD_GATEWAY,
             IdentityLinkException.class, HttpStatus.INTERNAL_SERVER_ERROR);
 
     @ExceptionHandler(DomainException.class)
