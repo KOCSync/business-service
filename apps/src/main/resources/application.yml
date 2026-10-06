@@ -8,7 +8,9 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/business_db}
     username: ${SPRING_DATASOURCE_USERNAME:influencer}
-    password: ${SPRING_DATASOURCE_PASSWORD:influencer123}
+    # Mat khau local KHONG commit vao repo — dat trong .env / bien moi truong
+    # (xem .env.example, README). Mac dinh rong -> fail-fast khi thieu.
+    password: ${SPRING_DATASOURCE_PASSWORD:}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 5
