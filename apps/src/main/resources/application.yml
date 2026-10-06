@@ -1,0 +1,67 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: business-service
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/business_db}
+    username: ${SPRING_DATASOURCE_USERNAME:influencer}
+    password: ${SPRING_DATASOURCE_PASSWORD:influencer123}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  # Bảng do Liquibase tạo/đối chiếu (IF NOT EXISTS — khớp schema cũ của DB)
+  liquibase:
+    enabled: ${LIQUIBASE_ENABLED:true}
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+  jackson:
+    mapper:
+      accept-case-insensitive-enums: true
+
+# Gom theo prefix của @ConfigurationProperties (F3):
+#   app.security.*  -> WebSecurityProperties  (api)
+#   app.identity.*  -> IdentityLinkProperties (infra)
+app:
+  security:
+    jwk-set-uri: ${JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+  identity:
+    base-url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+    # F2: default rong (KHONG con "changeme-...") + guard trong record:
+    # thiếu/rong/ngan hon 16 ky tu -> service tu choi khoi dong.
+    # Gia tri local dat trong start-business.bat (INTERNAL_API_SECRET).
+    internal-secret: ${INTERNAL_API_SECRET:}
+  # koc-service (gate BR-0.1: tra kycStatus khi invite KOC)
+  koc:
+    base-url: ${KOC_SERVICE_URL:http://localhost:8087}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

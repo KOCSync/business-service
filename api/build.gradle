@@ -1,0 +1,10 @@
+dependencies {
+    api project(':core')
+
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+    // org.springframework.dao.OptimisticLockingFailureException (handler 409 F1)
+    implementation 'org.springframework:spring-tx'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9'
+}

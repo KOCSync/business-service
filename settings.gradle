@@ -1,0 +1,8 @@
+rootProject.name = 'business-service'
+
+// Hexagonal modules:
+//   core  — domain + application (use cases, ports). Pure Java, không phụ thuộc framework.
+//   api   — inbound adapters: REST controllers, DTO, security filter chain.
+//   infra — outbound adapters: JPA/PostgreSQL, Liquibase, HTTP client sang identity-service.
+//   apps  — Spring Boot entrypoint, wiring use case beans, application.yml.
+include 'core', 'api', 'infra', 'apps'
