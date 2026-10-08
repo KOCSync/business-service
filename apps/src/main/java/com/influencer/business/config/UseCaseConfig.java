@@ -1,21 +1,22 @@
 package com.influencer.business.config;
 
-import com.influencer.business.core.application.port.in.ManageInvitationUseCase;
+import com.influencer.business.core.application.port.in.ManageCertificateUseCase;
+import com.influencer.business.core.application.port.in.ReviewCertificateUseCase;
 import com.influencer.business.core.application.port.out.BusinessProfileRepositoryPort;
+import com.influencer.business.core.application.port.out.CertificateRepositoryPort;
 import com.influencer.business.core.application.port.out.IdentityLinkPort;
-import com.influencer.business.core.application.port.out.InvitationRepositoryPort;
-import com.influencer.business.core.application.port.out.KocEligibilityPort;
 import com.influencer.business.core.application.service.BusinessProfileManagementService;
 import com.influencer.business.core.application.service.BusinessProfileQueryService;
-import com.influencer.business.core.application.service.InvitationService;
+import com.influencer.business.core.application.service.CertificateService;
+import com.influencer.business.core.application.service.ReviewCertificateService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Clock;
 
 /**
- * Wiring cho application layer — lớp service trong core không phụ thuộc Spring,
- * nên được khai báo bean ở đây (khớp cách làm của identity-service hexagonal).
+ * Wiring cho application layer - l?p service trong core kh�ng ph? thu?c Spring,
+ * n�n du?c khai b�o bean ? d�y (kh?p c�ch l�m c?a identity-service hexagonal).
  */
 @Configuration
 public class UseCaseConfig {
@@ -39,9 +40,13 @@ public class UseCaseConfig {
     }
 
     @Bean
-    ManageInvitationUseCase invitationService(InvitationRepositoryPort invitationRepository,
-                                              KocEligibilityPort kocEligibilityPort,
-                                              Clock clock) {
-        return new InvitationService(invitationRepository, kocEligibilityPort, clock);
+    ManageCertificateUseCase certificateService(CertificateRepositoryPort certificateRepository,
+                                                Clock clock) {
+        return new CertificateService(certificateRepository, clock);
+    }
+
+    @Bean
+    ReviewCertificateUseCase reviewCertificateService(CertificateRepositoryPort certificateRepository) {
+        return new ReviewCertificateService(certificateRepository);
     }
 }

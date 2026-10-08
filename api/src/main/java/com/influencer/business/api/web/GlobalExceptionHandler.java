@@ -1,6 +1,7 @@
 package com.influencer.business.api.web;
 
 import com.influencer.business.core.domain.exception.BusinessProfileNotFoundException;
+import com.influencer.business.core.domain.exception.CertificateNotFoundException;
 import com.influencer.business.core.domain.exception.DomainException;
 import com.influencer.business.core.domain.exception.DomainRuleViolationException;
 import com.influencer.business.core.domain.exception.IdentityLinkException;
@@ -26,6 +27,7 @@ public class GlobalExceptionHandler {
 
     private static final Map<Class<?>, HttpStatus> STATUS_BY_EXCEPTION = Map.of(
             BusinessProfileNotFoundException.class, HttpStatus.NOT_FOUND,
+            CertificateNotFoundException.class, HttpStatus.NOT_FOUND,
             OperationNotPermittedException.class, HttpStatus.FORBIDDEN,
             DomainRuleViolationException.class, HttpStatus.UNPROCESSABLE_ENTITY,
             TaxCodeAlreadyUsedException.class, HttpStatus.CONFLICT,

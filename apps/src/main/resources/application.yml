@@ -31,6 +31,12 @@ spring:
     enabled: ${LIQUIBASE_ENABLED:true}
     change-log: classpath:db/changelog/db.changelog-master.yaml
 
+  # Giay chung nhan (multipart) - toan bo file <= 5MB (guard them trong CertificateService)
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 8MB
+
   jackson:
     mapper:
       accept-case-insensitive-enums: true

@@ -1,0 +1,26 @@
+databaseChangeLog:
+  # Bang giay chung nhan doanh nghiep (upload -> ADMIN duyet truoc khi invite KOC)
+  - changeSet:
+      id: 006-create-business-certificates
+      author: business-service
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: >
+              CREATE TABLE IF NOT EXISTS business_certificates (
+                id uuid NOT NULL,
+                business_profile_id uuid NOT NULL,
+                name varchar(200) NOT NULL,
+                file_type varchar(100) NOT NULL,
+                file_data bytea NOT NULL,
+                status varchar(16) NOT NULL,
+                submitted_at timestamp(6) without time zone NOT NULL,
+                reviewed_at timestamp(6) without time zone,
+                review_notes text,
+                CONSTRAINT business_certificates_pkey PRIMARY KEY (id)
+              );
+        - sql:
+            dbms: postgresql
+            sql: >
+              CREATE INDEX IF NOT EXISTS idx_business_certificates_profile
+                ON business_certificates (business_profile_id);

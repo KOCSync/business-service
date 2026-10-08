@@ -5,7 +5,6 @@ databaseChangeLog:
       file: db/changelog/changes/002-add-version-column.yaml
   - include:
       file: db/changelog/changes/003-unique-tax-code.yaml
+  # 004/005 (business_invitations) da xoa - invitation thuoc campaign-service
   - include:
-      file: db/changelog/changes/004-create-business-invitations.yaml
-  - include:
-      file: db/changelog/changes/005-invitations-unique.yaml
+      file: db/changelog/changes/006-create-business-certificates.yaml

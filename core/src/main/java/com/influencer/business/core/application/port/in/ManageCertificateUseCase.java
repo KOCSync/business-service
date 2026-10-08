@@ -1,0 +1,24 @@
+package com.influencer.business.core.application.port.in;
+
+import com.influencer.business.core.domain.model.BusinessCertificate;
+
+import java.util.List;
+
+/**
+ * Doanh nghiệp upload + xem giấy chứng nhận của mình.
+ * Phép gọi endpoint (BUSINESS/ADMIN) nằm ở api layer (@PreAuthorize).
+ */
+public interface ManageCertificateUseCase {
+
+    record UploadCommand(String name, String fileType, byte[] fileData) {
+    }
+
+    /** Upload — tenant lấy từ JWT (BR-8.3); chưa link doanh nghiệp → 403. */
+    BusinessCertificate upload(Actor actor, UploadCommand command);
+
+    /** Danh sách giấy chứng nhận của doanh nghiệp gọi (không kèm byte file). */
+    List<BusinessCertificate> listMine(Actor actor);
+
+    /** Đã có giấy chứng nhận nào được duyệt (APPROVED) chưa — gate mời KOC. */
+    boolean hasApprovedCertificate(Actor actor);
+}
