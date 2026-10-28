@@ -8,3 +8,7 @@ databaseChangeLog:
   # 004/005 (business_invitations) da xoa - invitation thuoc campaign-service
   - include:
       file: db/changelog/changes/006-create-business-certificates.yaml
+  - include:
+      file: db/changelog/changes/007-certificates-file-storage.yaml
+  - include:
+      file: db/changelog/changes/008-create-business-audit-log.yaml

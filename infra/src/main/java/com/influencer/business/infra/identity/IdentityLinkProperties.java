@@ -8,11 +8,11 @@ import org.springframework.validation.annotation.Validated;
 /**
  * Cấu hình client gọi identity-service (F3 + F2): {@code app.identity.*}.
  *
- * <p>F2: bắt buộc {@code INTERNAL_API_SECRET} ≥ 16 ký tự — thiếu/rỗng thì
+ * <p>F2: bắt buộc {@code IDENTITY_INTERNAL_SECRET} ≥ 16 ký tự — thiếu/rỗng thì
  * service từ chối khởi động, không còn default đoán được.</p>
  *
  * @param baseUrl        Base URL identity-service
- * @param internalSecret Secret nội bộ cho header X-Internal-Secret (auto-link tenant)
+ * @param internalSecret Secret CỦA identity-service cho header X-Internal-Secret (auto-link tenant)
  */
 @ConfigurationProperties(prefix = "app.identity")
 @Validated
@@ -27,7 +27,7 @@ public record IdentityLinkProperties(
         }
         if (internalSecret == null || internalSecret.length() < 16) {
             throw new IllegalStateException(
-                    "INTERNAL_API_SECRET chua duoc cau hinh (bat buoc, toi thieu 16 ky tu)");
+                    "IDENTITY_INTERNAL_SECRET chua duoc cau hinh (bat buoc, toi thieu 16 ky tu)");
         }
     }
 }

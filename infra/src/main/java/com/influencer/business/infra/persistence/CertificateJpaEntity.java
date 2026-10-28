@@ -5,6 +5,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.FilterDef;
+import org.hibernate.annotations.ParamDef;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -14,11 +17,18 @@ import java.util.UUID;
  * Entity JPA riêng cho bảng {@code business_certificates} — tách khỏi domain
  * {@code BusinessCertificate} (core) để core không dính JPA.
  *
- * <p>{@code file_data bytea} lưu nguyên file (tối đa 5MB — guard trong core).
+ * <p>SEC-8/BR-8.4: file lưu trên object storage MinIO/S3 — DB chỉ giữ metadata
+ * + object key (file_path), không có cột bytea.
  * Mapping thời gian: domain Instant (UTC) ↔ LocalDateTime (timestamp without tz).</p>
+ *
+ * <p><b>Tenant isolation (A1):</b> Hibernate Filter "tenantFilter" tự thêm
+ * {@code business_profile_id = :tenantId} vào mọi query — không phụ thuộc
+ * việc service có nhớ gọi filter hay không.</p>
  */
 @Entity
 @Table(name = "business_certificates")
+@FilterDef(name = "tenantFilter", parameters = @ParamDef(name = "tenantId", type = UUID.class))
+@Filter(name = "tenantFilter", condition = "business_profile_id = :tenantId")
 public class CertificateJpaEntity {
 
     @Id
@@ -34,10 +44,11 @@ public class CertificateJpaEntity {
     @Column(name = "file_type", nullable = false, length = 100)
     private String fileType;
 
-    // Khong dung @Lob: Hibernate + PostgreSQL se map sang OID (bigint) ->
-    // loi "bytea but expression is of type bigint". byte[] thuong = bytea.
-    @Column(name = "file_data", nullable = false, columnDefinition = "bytea")
-    private byte[] fileData;
+    @Column(name = "file_path", nullable = false, length = 500)
+    private String filePath;
+
+    @Column(name = "file_size")
+    private Long fileSize;
 
     @Column(name = "status", nullable = false, length = 16)
     private String status;
@@ -60,7 +71,8 @@ public class CertificateJpaEntity {
         entity.businessProfileId = domain.getBusinessProfileId();
         entity.name = domain.getName();
         entity.fileType = domain.getFileType();
-        entity.fileData = domain.getFileData();
+        entity.filePath = domain.getFilePath();
+        entity.fileSize = domain.getFileSize();
         entity.status = domain.getStatus();
         entity.submittedAt = toLocal(domain.getSubmittedAt());
         entity.reviewedAt = toLocal(domain.getReviewedAt());
@@ -69,8 +81,9 @@ public class CertificateJpaEntity {
     }
 
     public BusinessCertificate toDomain() {
-        return BusinessCertificate.restore(id, businessProfileId, name, fileType, fileData,
-                status, toInstant(submittedAt), toInstant(reviewedAt), reviewNotes);
+        return BusinessCertificate.restore(id, businessProfileId, name, fileType, filePath,
+                fileSize == null ? 0 : fileSize, status,
+                toInstant(submittedAt), toInstant(reviewedAt), reviewNotes);
     }
 
     private static LocalDateTime toLocal(java.time.Instant instant) {
@@ -97,8 +110,12 @@ public class CertificateJpaEntity {
         return fileType;
     }
 
-    public byte[] getFileData() {
-        return fileData;
+    public String getFilePath() {
+        return filePath;
+    }
+
+    public Long getFileSize() {
+        return fileSize;
     }
 
     public String getStatus() {

@@ -10,7 +10,8 @@ import java.util.List;
  */
 public interface ManageCertificateUseCase {
 
-    record UploadCommand(String name, String fileType, byte[] fileData) {
+    /** fileData = bytes file (≤5MB, guard trong service). */
+    record UploadCommand(String name, String originalFilename, String fileType, byte[] fileData) {
     }
 
     /** Upload — tenant lấy từ JWT (BR-8.3); chưa link doanh nghiệp → 403. */

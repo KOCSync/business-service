@@ -9,6 +9,12 @@ dependencies {
 
     implementation 'org.springframework.boot:spring-boot-starter'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    // AOP cho TenantFilterAspect (tenant isolation A1)
+    implementation 'org.springframework.boot:spring-boot-starter-aop'
+    // Jwt (claim business_profile_id) — aspect docg token tu SecurityContext
+    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+    // Session/Filter (Hibernate) cho aspect — infra khai implementation nen khong truyen qua
+    implementation 'org.hibernate.orm:hibernate-core'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }

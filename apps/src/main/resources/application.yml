@@ -52,11 +52,59 @@ app:
     base-url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
     # F2: default rong (KHONG con "changeme-...") + guard trong record:
     # thiếu/rong/ngan hon 16 ky tu -> service tu choi khoi dong.
-    # Gia tri local dat trong start-business.bat (INTERNAL_API_SECRET).
-    internal-secret: ${INTERNAL_API_SECRET:}
+    # Secret CUA identity-service (env IDENTITY_INTERNAL_SECRET).
+    internal-secret: ${IDENTITY_INTERNAL_SECRET:}
   # koc-service (gate BR-0.1: tra kycStatus khi invite KOC)
   koc:
     base-url: ${KOC_SERVICE_URL:http://localhost:8087}
+    # Secret CUA koc-service — KocEligibilityAdapter gui khi goi koc.
+    internal-secret: ${KOC_INTERNAL_SECRET:}
+  # SEC-8/BR-8.4 — file storage cho certificates
+  # Mac dinh s3 (MinIO/S3 presigned URL — cloud storage theo yeu cau de tai).
+  # Chi dung local (disk + download endpoint) khi set STORAGE_TYPE=local.
+  storage:
+    type: ${STORAGE_TYPE:s3}
+    base-path: ${STORAGE_BASE_PATH:D:\certificates}
+    signed-url-secret: ${STORAGE_SIGNED_URL_SECRET:}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL:http://localhost:8086}
+    # S3/MinIO — chi dung khi storage.type=s3. Default = MinIO docker (minioadmin).
+    s3:
+      endpoint: ${S3_ENDPOINT:http://localhost:9000}
+      region: ${S3_REGION:us-east-1}
+      access-key: ${S3_ACCESS_KEY:minioadmin}
+      secret-key: ${S3_SECRET_KEY:minioadmin}
+      bucket: ${S3_BUCKET:certificates}
+
+  # Rate limit (Bucket4j, in-memory) — chi POST/PUT; GET khong can.
+  # capacity = token burst toi da; period = du capacity tro lai sau moi period.
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    # POST/PUT khong match rule nao
+    default-limit:
+      capacity: 30
+      period: 1m
+    rules:
+      # Quan trong nhat — dat dau tien (thu tu match theo yml)
+      certificate-upload:
+        match: POST /api/v1/businesses/certificates
+        limit:
+          capacity: 10     # burst 10 file, ~5 phut moi file
+          period: 2m
+      certificate-review:
+        match: PUT /api/v1/businesses/certificates/*/review
+        limit:
+          capacity: 30
+          period: 1m
+      business-create:
+        match: POST /api/v1/businesses
+        limit:
+          capacity: 5      # tao toi da 5 lan/gio
+          period: 1h
+      business-update:
+        match: PUT /api/v1/businesses/*
+        limit:
+          capacity: 10
+          period: 1m
 
 management:
   endpoints:

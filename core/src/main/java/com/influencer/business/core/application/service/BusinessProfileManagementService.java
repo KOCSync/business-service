@@ -2,11 +2,14 @@ package com.influencer.business.core.application.service;
 
 import com.influencer.business.core.application.port.in.Actor;
 import com.influencer.business.core.application.port.in.ManageBusinessProfileUseCase;
+import com.influencer.business.core.application.port.out.BusinessAuditLogPort;
 import com.influencer.business.core.application.port.out.BusinessProfileRepositoryPort;
 import com.influencer.business.core.application.port.out.IdentityLinkPort;
 import com.influencer.business.core.domain.exception.BusinessProfileNotFoundException;
 import com.influencer.business.core.domain.exception.OperationNotPermittedException;
 import com.influencer.business.core.domain.exception.TaxCodeAlreadyUsedException;
+import com.influencer.business.core.domain.model.BusinessAuditEventType;
+import com.influencer.business.core.domain.model.BusinessAuditLog;
 import com.influencer.business.core.domain.model.BusinessProfile;
 import com.influencer.business.core.domain.model.UserRole;
 
@@ -18,13 +21,16 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
 
     private final BusinessProfileRepositoryPort repository;
     private final IdentityLinkPort identityLinkPort;
+    private final BusinessAuditLogPort auditLog;
     private final Clock clock;
 
     public BusinessProfileManagementService(BusinessProfileRepositoryPort repository,
                                             IdentityLinkPort identityLinkPort,
+                                            BusinessAuditLogPort auditLog,
                                             Clock clock) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.identityLinkPort = Objects.requireNonNull(identityLinkPort, "identityLinkPort");
+        this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -35,6 +41,16 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
                 command.companyName(), command.taxCode(), command.industry(), command.address(),
                 clock.instant());
         BusinessProfile saved = repository.save(profile);
+
+        UUID actorId = actor == null ? null : actor.userId();
+        if (actorId != null) {
+            auditLog.append(BusinessAuditLog.append(saved.getId(),
+                    BusinessAuditLog.ENTITY_PROFILE, saved.getId(),
+                    BusinessAuditEventType.PROFILE_CREATED, null, null, actorId,
+                    BusinessAuditLog.json("companyName", saved.getCompanyName(),
+                            "industry", saved.getIndustry()),
+                    clock.instant()));
+        }
 
         // BUSINESS chưa link thì tự link luôn — khỏi copy UUID đi link tay.
         // Fail-closed: link lỗi thì xóa bù hồ sơ vừa tạo, không để mồ côi.
@@ -57,7 +73,14 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
         assertTaxCodeUnique(command.taxCode(), profileId);
         profile.applyPatch(command.companyName(), command.taxCode(),
                 command.industry(), command.address(), clock.instant());
-        return repository.save(profile);
+        BusinessProfile saved = repository.save(profile);
+        UUID actorId = actor == null ? null : actor.userId();
+        auditLog.append(BusinessAuditLog.append(saved.getId(),
+                BusinessAuditLog.ENTITY_PROFILE, saved.getId(),
+                BusinessAuditEventType.PROFILE_UPDATED, null, null, actorId,
+                BusinessAuditLog.json("companyName", saved.getCompanyName()),
+                clock.instant()));
+        return saved;
     }
 
     @Override
@@ -75,6 +98,10 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
             throw new BusinessProfileNotFoundException(profileId);
         }
         repository.deleteById(profileId);
+        auditLog.append(BusinessAuditLog.append(profileId,
+                BusinessAuditLog.ENTITY_PROFILE, profileId,
+                BusinessAuditEventType.PROFILE_DELETED, null, null, null,
+                null, clock.instant()));
     }
 
     /**

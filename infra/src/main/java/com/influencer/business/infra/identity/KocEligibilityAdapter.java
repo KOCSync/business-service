@@ -14,9 +14,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Gọi koc-service (internal endpoint) để lấy điều kiện invite KOC (gate BR-0.1):
+ * Go?i koc-service (internal endpoint) de lay dieu kien invite KOC (gate BR-0.1):
  * kycStatus + profileCompleted + socialAccountCount + documentMatched.
- * Dùng chung {@code X-Internal-Secret} với {@link IdentityLinkAdapter}.
+ * Gui secret CUA koc-service (app.koc.internal-secret / env KOC_INTERNAL_SECRET)
+ * — khac secret identity ma IdentityLinkAdapter dang dung.
  */
 @Component
 public class KocEligibilityAdapter implements KocEligibilityPort {
@@ -24,10 +25,14 @@ public class KocEligibilityAdapter implements KocEligibilityPort {
     private final RestClient restClient;
     private final String internalSecret;
 
-    public KocEligibilityAdapter(IdentityLinkProperties properties,
-                                 @Value("${app.koc.base-url}") String kocBaseUrl) {
+    public KocEligibilityAdapter(@Value("${app.koc.base-url}") String kocBaseUrl,
+                                 @Value("${app.koc.internal-secret}") String kocInternalSecret) {
         this.restClient = RestClient.builder().baseUrl(kocBaseUrl).build();
-        this.internalSecret = properties.internalSecret();
+        if (kocInternalSecret == null || kocInternalSecret.isEmpty()) {
+            throw new IllegalStateException(
+                    "app.koc.internal-secret (KOC_INTERNAL_SECRET) is required for koc-service calls");
+        }
+        this.internalSecret = kocInternalSecret;
     }
 
     @Override

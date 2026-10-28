@@ -5,14 +5,15 @@ import com.influencer.business.core.domain.model.BusinessCertificate;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Response KHÔNG kèm byte file — client chỉ cần metadata + trạng thái duyệt. */
+/** Response KHÔNG kèm byte file — client chỉ cần metadata + signed URL. */
 public record CertificateResponse(UUID id, String name, String fileType, String status,
-                                  Instant submittedAt, Instant reviewedAt, String reviewNotes) {
+                                  Instant submittedAt, Instant reviewedAt, String reviewNotes,
+                                  String fileUrl, long fileSize) {
 
-    public static CertificateResponse from(BusinessCertificate certificate) {
+    public static CertificateResponse from(BusinessCertificate certificate, String fileUrl) {
         return new CertificateResponse(certificate.getId(), certificate.getName(),
                 certificate.getFileType(), certificate.getStatus(),
                 certificate.getSubmittedAt(), certificate.getReviewedAt(),
-                certificate.getReviewNotes());
+                certificate.getReviewNotes(), fileUrl, certificate.getFileSize());
     }
 }

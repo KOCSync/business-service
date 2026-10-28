@@ -7,4 +7,10 @@ dependencies {
     // org.springframework.dao.OptimisticLockingFailureException (handler 409 F1)
     implementation 'org.springframework:spring-tx'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9'
+
+    // Rate limit cho POST/PUT (Bucket4j, in-memory — single instance)
+    implementation 'com.bucket4j:bucket4j-core:8.10.0'
+
+    // MockHttpServletRequest cho unit test interceptor (khong dung Mockito)
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }

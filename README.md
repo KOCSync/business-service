@@ -22,7 +22,8 @@ PostgreSQL · cấu trúc hexagonal 4 module (`api` / `core` / `infra` / `apps`)
 ```powershell
 # 1. Yêu cầu: JDK 21, PostgreSQL 16 (db "business_db")
 # 2. Biến môi trường — copy .env.example -> .env rồi điền (.env KHÔNG commit)
-#    bắt buộc: SPRING_DATASOURCE_PASSWORD, INTERNAL_API_SECRET (>=16 ký tự)
+#    bắt buộc: SPRING_DATASOURCE_PASSWORD, IDENTITY_INTERNAL_SECRET (>=16 ký tự),
+#              KOC_INTERNAL_SECRET (gọi koc gate BR-0.1)
 
 # 3. Build
 .\gradlew.bat build
@@ -91,7 +92,8 @@ invitation mock flow ở koc-service (confirm-knowledge → accept).
 ## Bảo mật
 
 - JWKS RS256 (không shared secret cho user token)
-- Secret nội bộ `INTERNAL_API_SECRET` chỉ đọc từ env — fail-fast nếu thiếu (<16 ký tự)
+- Internal secrets tách theo service, chỉ đọc từ env: `IDENTITY_INTERNAL_SECRET`
+  (gọi identity), `KOC_INTERNAL_SECRET` (gọi koc) — fail-fast nếu thiếu (<16 ký tự)
 - `.env` nằm ngoài git (`.gitignore`); repo chỉ chứa `.env.example`
 - Lỗi hạ tầng upstream → `502 ProblemDetail`, không lộ body service khác
   (truncated 200 ký tự)

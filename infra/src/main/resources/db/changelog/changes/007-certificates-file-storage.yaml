@@ -1,0 +1,22 @@
+databaseChangeLog:
+  # SEC-8/BR-8.4 — chuyen file certificate ra local disk, DB chi giu metadata.
+  # Chay migration script truoc khi apply changeset nay (copy bytea ra file).
+  - changeSet:
+      id: 007-certificates-file-storage
+      author: business-service
+      comment: "SEC-8 — drop file_data bytea, add file_path + file_size (file ra local disk)"
+      changes:
+        - dropColumn:
+            tableName: business_certificates
+            columnName: file_data
+        - addColumn:
+            tableName: business_certificates
+            columns:
+              - column:
+                  name: file_path
+                  type: varchar(500)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: file_size
+                  type: bigint

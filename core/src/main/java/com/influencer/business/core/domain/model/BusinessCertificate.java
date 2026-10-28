@@ -11,7 +11,8 @@ import java.util.UUID;
  * upload để chứng minh sản phẩm hợp pháp trước khi quảng bá qua KOC.
  *
  * <p>Trạng thái: PENDING → APPROVED / REJECTED (ADMIN duyệt — chỉ duyệt được
- * 1 lần). File lưu nguyên byte[] trong DB (chưa có object storage).</p>
+ * 1 lần). File lưu trên object storage MinIO/S3 (SEC-8/BR-8.4) — DB chỉ giữ
+ * metadata + object key (filePath), KHÔNG lưu byte[].</p>
  */
 public class BusinessCertificate {
 
@@ -23,39 +24,43 @@ public class BusinessCertificate {
     private final UUID businessProfileId;
     private final String name;
     private final String fileType;
-    private final byte[] fileData;
+    private final String filePath;
+    private final long fileSize;
     private String status;
     private final Instant submittedAt;
     private Instant reviewedAt;
     private String reviewNotes;
 
     private BusinessCertificate(UUID id, UUID businessProfileId, String name, String fileType,
-                                byte[] fileData, String status, Instant submittedAt,
+                                String filePath, long fileSize, String status, Instant submittedAt,
                                 Instant reviewedAt, String reviewNotes) {
         this.id = Objects.requireNonNull(id, "id");
         this.businessProfileId = Objects.requireNonNull(businessProfileId, "businessProfileId");
         this.name = Objects.requireNonNull(name, "name");
         this.fileType = Objects.requireNonNull(fileType, "fileType");
-        this.fileData = Objects.requireNonNull(fileData, "fileData");
+        this.filePath = Objects.requireNonNull(filePath, "filePath");
+        this.fileSize = fileSize;
         this.status = Objects.requireNonNull(status, "status");
         this.submittedAt = Objects.requireNonNull(submittedAt, "submittedAt");
         this.reviewedAt = reviewedAt;
         this.reviewNotes = reviewNotes;
     }
 
-    public static BusinessCertificate create(UUID businessProfileId, String name, String fileType,
-                                             byte[] fileData, Instant now) {
+    public static BusinessCertificate create(UUID id, UUID businessProfileId, String name,
+                                             String fileType, String filePath, long fileSize,
+                                             Instant now) {
+        Objects.requireNonNull(id, "id");
         Objects.requireNonNull(now, "now");
-        return new BusinessCertificate(UUID.randomUUID(), businessProfileId, name, fileType,
-                fileData, STATUS_PENDING, now, null, null);
+        return new BusinessCertificate(id, businessProfileId, name, fileType,
+                filePath, fileSize, STATUS_PENDING, now, null, null);
     }
 
     /** Dựng lại từ DB (PersistenceAdapter). */
     public static BusinessCertificate restore(UUID id, UUID businessProfileId, String name,
-                                              String fileType, byte[] fileData, String status,
-                                              Instant submittedAt, Instant reviewedAt,
+                                              String fileType, String filePath, long fileSize,
+                                              String status, Instant submittedAt, Instant reviewedAt,
                                               String reviewNotes) {
-        return new BusinessCertificate(id, businessProfileId, name, fileType, fileData,
+        return new BusinessCertificate(id, businessProfileId, name, fileType, filePath, fileSize,
                 status, submittedAt, reviewedAt, reviewNotes);
     }
 
@@ -93,8 +98,12 @@ public class BusinessCertificate {
         return fileType;
     }
 
-    public byte[] getFileData() {
-        return fileData;
+    public String getFilePath() {
+        return filePath;
+    }
+
+    public long getFileSize() {
+        return fileSize;
     }
 
     public String getStatus() {
