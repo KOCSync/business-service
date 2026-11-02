@@ -66,6 +66,13 @@ public class BusinessController {
         return BusinessProfileResponse.from(manageUseCase.updateMine(toActor(jwt), request.toCommand()));
     }
 
+    /** Gửi lại hồ sơ REJECTED của mình → PENDING (xoá reason/reviewer). */
+    @PostMapping("/mine/submit")
+    @PreAuthorize("hasAnyRole('BUSINESS', 'ADMIN')")
+    public BusinessProfileResponse submitMine(@AuthenticationPrincipal Jwt jwt) {
+        return BusinessProfileResponse.from(manageUseCase.submitMine(toActor(jwt)));
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
     public BusinessProfileResponse getById(@PathVariable UUID id) {

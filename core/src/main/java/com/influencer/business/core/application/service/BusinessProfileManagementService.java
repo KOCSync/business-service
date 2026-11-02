@@ -121,6 +121,22 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
     }
 
     @Override
+    public BusinessProfile submitMine(Actor actor) {
+        // Thao tác của Business trên chính hồ sơ mình — cùng tenant pattern với updateMine.
+        UUID tenantId = actor == null ? null : actor.businessProfileId();
+        if (tenantId == null) {
+            throw new BusinessProfileNotFoundException(null);
+        }
+        BusinessProfile profile = load(tenantId);
+        String from = profile.getReviewStatus().name();
+        profile.submitForReview(clock.instant());
+        BusinessProfile saved = repository.save(profile);
+        appendReviewAudit(saved, BusinessAuditEventType.PROFILE_SUBMITTED, from,
+                saved.getReviewStatus().name(), actor.userId(), null);
+        return saved;
+    }
+
+    @Override
     public BusinessProfile approve(Actor actor, UUID profileId) {
         assertAdmin(actor);
         BusinessProfile profile = load(profileId);

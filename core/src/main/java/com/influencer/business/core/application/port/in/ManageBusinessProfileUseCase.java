@@ -29,6 +29,12 @@ public interface ManageBusinessProfileUseCase {
     /** Admin gửi lại hồ sơ đã bị từ chối sau khi chỉnh sửa. */
     BusinessProfile submit(Actor actor, UUID profileId);
 
+    /**
+     * BUSINESS/ADMIN gửi lại hồ sơ REJECTED của chính mình (theo tenant claim) → PENDING.
+     * Hồ sơ của KOC khác không với tới được — không nhận profileId từ client.
+     */
+    BusinessProfile submitMine(Actor actor);
+
     /** Admin phê duyệt hồ sơ đang chờ. */
     BusinessProfile approve(Actor actor, UUID profileId);
 

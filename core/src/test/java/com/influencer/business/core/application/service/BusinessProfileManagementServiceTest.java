@@ -218,6 +218,36 @@ class BusinessProfileManagementServiceTest {
     }
 
     @Test
+    void submitMine_businessOwnProfile_rejectedToPending() {
+        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
+        Actor admin = new Actor(UUID.randomUUID(), UserRole.ADMIN, null);
+        service().reject(admin, profile.getId(), "Fix address");
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, profile.getId());
+
+        BusinessProfile submitted = service().submitMine(business);
+
+        assertThat(submitted.getReviewStatus()).isEqualTo(BusinessReviewStatus.PENDING);
+        assertThat(submitted.getRejectionReason()).isNull();
+    }
+
+    @Test
+    void submitMine_pendingProfile_stateConflict() {
+        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, profile.getId());
+
+        assertThatThrownBy(() -> service().submitMine(business))
+                .isInstanceOf(ReviewStateConflictException.class);
+    }
+
+    @Test
+    void submitMine_noTenant_notFound() {
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, null);
+
+        assertThatThrownBy(() -> service().submitMine(business))
+                .isInstanceOf(BusinessProfileNotFoundException.class);
+    }
+
+    @Test
     void nonAdminCannotReview() {
         BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
         Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, profile.getId());

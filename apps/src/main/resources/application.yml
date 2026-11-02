@@ -103,6 +103,11 @@ app:
         limit:
           capacity: 5      # tao toi da 5 lan/gio
           period: 1h
+      business-resubmit:
+        match: POST /api/v1/businesses/mine/submit
+        limit:
+          capacity: 5
+          period: 1h
       business-update:
         match: PUT /api/v1/businesses/*
         limit:
