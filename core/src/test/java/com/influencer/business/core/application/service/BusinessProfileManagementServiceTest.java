@@ -200,7 +200,8 @@ class BusinessProfileManagementServiceTest {
         assertThat(rejected.getReviewStatus()).isEqualTo(BusinessReviewStatus.REJECTED);
 
         service().update(admin, profile.getId(), new UpdateCommand(null, null, null, "New address"));
-        BusinessProfile submitted = service().submit(admin, profile.getId());
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, profile.getId());
+        BusinessProfile submitted = service().submitMine(business);
         assertThat(submitted.getReviewStatus()).isEqualTo(BusinessReviewStatus.PENDING);
         BusinessProfile approved = service().approve(admin, profile.getId());
 
@@ -212,7 +213,7 @@ class BusinessProfileManagementServiceTest {
         BusinessAuditLog submitLog = auditLog.logs.stream()
                 .filter(log -> log.getEventType() == BusinessAuditEventType.PROFILE_SUBMITTED)
                 .findFirst().orElseThrow();
-        assertThat(submitLog.getActorId()).isEqualTo(admin.userId());
+        assertThat(submitLog.getActorId()).isEqualTo(business.userId());
         assertThat(submitLog.getStatusFrom()).isEqualTo("REJECTED");
         assertThat(submitLog.getStatusTo()).isEqualTo("PENDING");
     }
