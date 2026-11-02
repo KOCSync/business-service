@@ -20,7 +20,10 @@ public interface ManageBusinessProfileUseCase {
     /** Chỉ Admin được cập nhật dữ liệu hồ sơ. */
     BusinessProfile update(Actor actor, UUID profileId, UpdateCommand command);
 
-    /** Sửa hồ sơ của chính caller (lấy tenant từ JWT) — BR-8.3. */
+    /**
+     * BUSINESS/ADMIN sửa hồ sơ của mình theo tenant claim.
+     * BUSINESS bị chặn khi hồ sơ đã APPROVED — lúc đó chỉ Admin được sửa.
+     */
     BusinessProfile updateMine(Actor actor, UpdateCommand command);
 
     /** Admin gửi lại hồ sơ đã bị từ chối sau khi chỉnh sửa. */

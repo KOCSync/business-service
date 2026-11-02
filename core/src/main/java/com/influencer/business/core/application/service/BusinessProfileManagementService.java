@@ -86,11 +86,26 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
 
     @Override
     public BusinessProfile updateMine(Actor actor, UpdateCommand command) {
-        if (actor == null || actor.businessProfileId() == null) {
-            throw new OperationNotPermittedException(
-                    "Tài khoản chưa liên kết doanh nghiệp — tạo hồ sơ trước khi sửa");
+        UUID tenantId = actor == null ? null : actor.businessProfileId();
+        if (tenantId == null) {
+            throw new BusinessProfileNotFoundException(null);
         }
-        return update(actor, actor.businessProfileId(), command);
+        BusinessProfile profile = load(tenantId);
+        if (actor.role() == UserRole.BUSINESS
+                && profile.getReviewStatus() == BusinessReviewStatus.APPROVED) {
+            throw new OperationNotPermittedException(
+                    "Hồ sơ đã được duyệt — không thể tự sửa, liên hệ Admin để cập nhật");
+        }
+        assertTaxCodeUnique(command.taxCode(), tenantId);
+        profile.applyAdminPatch(command.companyName(), command.taxCode(),
+                command.industry(), command.address(), clock.instant());
+        BusinessProfile saved = repository.save(profile);
+        auditLog.append(BusinessAuditLog.append(saved.getId(),
+                BusinessAuditLog.ENTITY_PROFILE, saved.getId(),
+                BusinessAuditEventType.PROFILE_UPDATED, null, null, actor.userId(),
+                BusinessAuditLog.json("companyName", saved.getCompanyName()),
+                clock.instant()));
+        return saved;
     }
 
     @Override

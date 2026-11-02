@@ -119,6 +119,78 @@ class BusinessProfileManagementServiceTest {
     }
 
     @Test
+    void updateMine_businessPending_updatesOwnProfile() {
+        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, profile.getId());
+
+        BusinessProfile updated = service().updateMine(business,
+                new UpdateCommand("Mine Fixed", null, null, "HN"));
+
+        assertThat(updated.getCompanyName()).isEqualTo("Mine Fixed");
+        assertThat(updated.getReviewStatus()).isEqualTo(BusinessReviewStatus.PENDING);
+    }
+
+    @Test
+    void updateMine_businessApproved_isBlocked() {
+        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
+        Actor admin = new Actor(UUID.randomUUID(), UserRole.ADMIN, null);
+        service().approve(admin, profile.getId());
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, profile.getId());
+
+        assertThatThrownBy(() -> service().updateMine(business,
+                new UpdateCommand("Try Again", null, null, null)))
+                .isInstanceOf(OperationNotPermittedException.class)
+                .hasMessageContaining("đã được duyệt");
+    }
+
+    @Test
+    void updateMine_businessRejected_reSubmitFlowAllowedEdit() {
+        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
+        Actor admin = new Actor(UUID.randomUUID(), UserRole.ADMIN, null);
+        service().reject(admin, profile.getId(), "Fix address");
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, profile.getId());
+
+        BusinessProfile updated = service().updateMine(business,
+                new UpdateCommand("Biz Fixed", null, null, null));
+
+        assertThat(updated.getCompanyName()).isEqualTo("Biz Fixed");
+        assertThat(updated.getReviewStatus()).isEqualTo(BusinessReviewStatus.REJECTED);
+    }
+
+    @Test
+    void updateMine_adminTenantAllowed() {
+        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
+        service().approve(new Actor(UUID.randomUUID(), UserRole.ADMIN, null), profile.getId());
+        Actor adminTenant = new Actor(UUID.randomUUID(), UserRole.ADMIN, profile.getId());
+
+        BusinessProfile updated = service().updateMine(adminTenant,
+                new UpdateCommand("Admin Edit", null, null, null));
+
+        assertThat(updated.getCompanyName()).isEqualTo("Admin Edit");
+        assertThat(updated.getReviewStatus()).isEqualTo(BusinessReviewStatus.APPROVED);
+    }
+
+    @Test
+    void updateMine_noTenant_notFound() {
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, null);
+
+        assertThatThrownBy(() -> service().updateMine(business,
+                new UpdateCommand("Whatever", null, null, null)))
+                .isInstanceOf(BusinessProfileNotFoundException.class);
+    }
+
+    @Test
+    void updateMine_duplicateTaxCodeBlocked() {
+        BusinessProfile target = repository.save(BusinessProfile.create("Target", "0101", null, null, NOW));
+        repository.save(BusinessProfile.create("Owner", "9999", null, null, NOW));
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, target.getId());
+
+        assertThatThrownBy(() -> service().updateMine(business,
+                new UpdateCommand(null, "9999", null, null)))
+                .isInstanceOf(TaxCodeAlreadyUsedException.class);
+    }
+
+    @Test
     void reviewFlow_recordsAuditAndAllowsResubmit() {
         Actor businessWithoutTenant = new Actor(UUID.randomUUID(), UserRole.BUSINESS, null);
         BusinessProfile profile = service().create(businessWithoutTenant, COMMAND);

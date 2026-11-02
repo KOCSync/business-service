@@ -58,17 +58,18 @@ public class BusinessController {
         return BusinessProfileResponse.from(getQuery.getMine(toActor(jwt)));
     }
 
-    @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
-    public BusinessProfileResponse getById(@PathVariable UUID id) {
-        return BusinessProfileResponse.from(getQuery.getById(id));
-    }
-
+    /** Sửa hồ sơ của mình — BUSINESS bị chặn (403) khi hồ sơ đã APPROVED. */
     @PutMapping("/mine")
     @PreAuthorize("hasAnyRole('BUSINESS', 'ADMIN')")
     public BusinessProfileResponse updateMine(@Valid @RequestBody UpdateBusinessProfileRequest request,
                                               @AuthenticationPrincipal Jwt jwt) {
         return BusinessProfileResponse.from(manageUseCase.updateMine(toActor(jwt), request.toCommand()));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
+    public BusinessProfileResponse getById(@PathVariable UUID id) {
+        return BusinessProfileResponse.from(getQuery.getById(id));
     }
 
     @PutMapping("/{id}")
