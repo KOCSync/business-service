@@ -23,7 +23,8 @@ PostgreSQL · cấu trúc hexagonal 4 module (`api` / `core` / `infra` / `apps`)
 # 1. Yêu cầu: JDK 21, PostgreSQL 16 (db "business_db")
 # 2. Biến môi trường — copy .env.example -> .env rồi điền (.env KHÔNG commit)
 #    bắt buộc: SPRING_DATASOURCE_PASSWORD, IDENTITY_INTERNAL_SECRET (>=16 ký tự),
-#              KOC_INTERNAL_SECRET (gọi koc gate BR-0.1)
+#              KOC_INTERNAL_SECRET (gọi koc gate BR-0.1),
+#              BUSINESS_INTERNAL_SECRET (service khác gọi /internal — >=16 ký tự)
 
 # 3. Build
 .\gradlew.bat build
@@ -32,7 +33,7 @@ PostgreSQL · cấu trúc hexagonal 4 module (`api` / `core` / `infra` / `apps`)
 java -jar apps\build\libs\business-service.jar
 ```
 
-- **Liquibase** tự tạo bảng khi khởi động (`db/changelog`, changeset 001–003, 006).
+- **Liquibase** tự tạo bảng khi khởi động (`db/changelog`, changeset 001–009).
 - JWKS verify token từ `identity-service` (`/.well-known/jwks.json`).
 
 ## API chính (Swagger: `/swagger-ui.html`)
@@ -42,9 +43,26 @@ java -jar apps\build\libs\business-service.jar
 |---|---|---|
 | POST | `` | BUSINESS, ADMIN — tạo hồ sơ (tự link tenant BR-8.3) |
 | GET | `/mine` | BUSINESS, ADMIN |
-| PUT | `/mine` | BUSINESS, ADMIN |
+| PUT | `/mine` | BUSINESS, ADMIN — **chặn 403 nếu hồ sơ đã APPROVED** (lúc đó chỉ ADMIN qua `PUT /{id}`) |
+| POST | `/mine/submit` | BUSINESS, ADMIN — gửi duyệt lại hồ sơ REJECTED của mình → PENDING (rate-limit 5/giờ) |
 | GET | `/​{id}` · PUT `/​{id}` · DELETE `/​{id}` | ADMIN / MODERATOR (xem) |
 | GET | `` (list) | ADMIN, MODERATOR |
+
+### Duyệt hồ sơ — `/api/v1/admin/businesses` (ADMIN)
+
+State machine: `PENDING → APPROVED | REJECTED`; hồ sơ REJECTED sửa xong gửi lại (`submit` / `POST /mine/submit`) → PENDING.
+
+| Method | Path | Chức năng |
+|---|---|---|
+| POST | `/{id}/approve` | Duyệt hồ sơ đang PENDING |
+| POST | `/{id}/submit` | ADMIN gửi duyệt lại hồ sơ REJECTED |
+| POST | `/{id}/reject` | Từ chối PENDING — body `{ "reason": "..." }` (bắt buộc, ≤ 500 ký tự) |
+
+| Lỗi | HTTP | Ý nghĩa |
+|---|---|---|
+| `403` | business tự sửa hồ sơ đã APPROVED / non-admin gọi duyệt |
+| `409` | transition sai state (approve 2 lần, submit hồ sơ đang PENDING...) |
+| `422` | reject thiếu lý do / lý do > 500 ký tự |
 
 ### Giấy chứng nhận — `/api/v1/businesses/certificates`
 
@@ -83,17 +101,22 @@ PUT /api/v1/businesses/certificates/{id}/review
 ## Kiểm thử
 
 ```powershell
-.\gradlew.bat test        # 16 unit tests (hồ sơ doanh nghiệp)
+.\gradlew.bat test        # 46 unit tests (hồ sơ + duyệt hồ sơ + audit + internal API)
 ```
 
 e2e (ngoài repo, temp): certificate upload → review → approved;
 invitation mock flow ở koc-service (confirm-knowledge → accept).
+Flow duyệt hồ sơ: create → admin reject → business PUT /mine sửa → POST /mine/submit
+→ admin approve → GET /internal/{id}/review-status = APPROVED.
 
 ## Bảo mật
 
 - JWKS RS256 (không shared secret cho user token)
 - Internal secrets tách theo service, chỉ đọc từ env: `IDENTITY_INTERNAL_SECRET`
   (gọi identity), `KOC_INTERNAL_SECRET` (gọi koc) — fail-fast nếu thiếu (<16 ký tự)
+- `BUSINESS_INTERNAL_SECRET`: service khác gọi `/api/v1/internal/**` — header
+  `X-Internal-Secret`, so sánh constant-time `MessageDigest.isEqual`,
+  fail-fast khi khởi động nếu thiếu (<16 ký tự)
 - `.env` nằm ngoài git (`.gitignore`); repo chỉ chứa `.env.example`
 - Lỗi hạ tầng upstream → `502 ProblemDetail`, không lộ body service khác
   (truncated 200 ký tự)
