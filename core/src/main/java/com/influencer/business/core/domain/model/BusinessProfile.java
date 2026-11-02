@@ -1,6 +1,7 @@
 package com.influencer.business.core.domain.model;
 
 import com.influencer.business.core.domain.exception.DomainRuleViolationException;
+import com.influencer.business.core.domain.exception.ReviewStateConflictException;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -20,18 +21,28 @@ public class BusinessProfile {
     private String taxCode;
     private String industry;
     private String address;
+    private BusinessReviewStatus reviewStatus;
+    private String rejectionReason;
+    private UUID reviewedBy;
+    private Instant reviewedAt;
     private final Instant createdAt;
     private Instant updatedAt;
     /** Optimistic-lock version (JPA @Version) — kỹ thuật, không phải dữ liệu nghiệp vụ. */
     private long version;
 
     private BusinessProfile(UUID id, String companyName, String taxCode, String industry,
-                            String address, Instant createdAt, Instant updatedAt, long version) {
+                            String address, BusinessReviewStatus reviewStatus, String rejectionReason,
+                            UUID reviewedBy, Instant reviewedAt, Instant createdAt, Instant updatedAt,
+                            long version) {
         this.id = Objects.requireNonNull(id, "id");
         this.companyName = requireCompanyName(companyName);
         this.taxCode = normalize(taxCode);
         this.industry = normalize(industry);
         this.address = normalize(address);
+        this.reviewStatus = Objects.requireNonNull(reviewStatus, "reviewStatus");
+        this.rejectionReason = normalize(rejectionReason);
+        this.reviewedBy = reviewedBy;
+        this.reviewedAt = reviewedAt;
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
         this.version = version;
@@ -40,19 +51,25 @@ public class BusinessProfile {
     public static BusinessProfile create(String companyName, String taxCode, String industry,
                                          String address, Instant now) {
         Objects.requireNonNull(now, "now");
-        return new BusinessProfile(UUID.randomUUID(), companyName, taxCode, industry, address, now, now, 0L);
+        return new BusinessProfile(UUID.randomUUID(), companyName, taxCode, industry, address,
+                BusinessReviewStatus.PENDING, null, null, null, now, now, 0L);
     }
 
     /** Dựng lại từ persistence — không sinh id/timestamp mới. */
     public static BusinessProfile restore(UUID id, String companyName, String taxCode, String industry,
-                                          String address, Instant createdAt, Instant updatedAt, long version) {
-        return new BusinessProfile(id, companyName, taxCode, industry, address, createdAt, updatedAt, version);
+                                          String address, BusinessReviewStatus reviewStatus,
+                                          String rejectionReason, UUID reviewedBy, Instant reviewedAt,
+                                          Instant createdAt, Instant updatedAt, long version) {
+        return new BusinessProfile(id, companyName, taxCode, industry, address, reviewStatus,
+                rejectionReason, reviewedBy, reviewedAt, createdAt, updatedAt, version);
     }
 
-    /**
-     * Patch: field null = giữ nguyên giá trị cũ. Chỉ chạm updatedAt khi có thay đổi thật.
-     */
-    public void applyPatch(String companyName, String taxCode, String industry, String address, Instant now) {
+    /** Admin patch: field null giữ nguyên; trạng thái duyệt không thay đổi. */
+    public void applyAdminPatch(String companyName, String taxCode, String industry, String address, Instant now) {
+        applyPatch(companyName, taxCode, industry, address, now);
+    }
+
+    private void applyPatch(String companyName, String taxCode, String industry, String address, Instant now) {
         Objects.requireNonNull(now, "now");
         boolean changed = false;
 
@@ -74,6 +91,52 @@ public class BusinessProfile {
         }
         if (changed) {
             this.updatedAt = now;
+        }
+    }
+
+    /** Gửi lại hồ sơ đã bị từ chối. Hồ sơ mới đã mặc định ở PENDING. */
+    public void submitForReview(Instant now) {
+        Objects.requireNonNull(now, "now");
+        requireStatus(BusinessReviewStatus.REJECTED, "Chỉ hồ sơ bị từ chối mới được gửi duyệt lại");
+        reviewStatus = BusinessReviewStatus.PENDING;
+        rejectionReason = null;
+        reviewedBy = null;
+        reviewedAt = null;
+        updatedAt = now;
+    }
+
+    public void approve(UUID adminId, Instant now) {
+        Objects.requireNonNull(adminId, "adminId");
+        Objects.requireNonNull(now, "now");
+        requireStatus(BusinessReviewStatus.PENDING, "Chỉ hồ sơ đang chờ mới được phê duyệt");
+        reviewStatus = BusinessReviewStatus.APPROVED;
+        rejectionReason = null;
+        reviewedBy = adminId;
+        reviewedAt = now;
+        updatedAt = now;
+    }
+
+    public void reject(UUID adminId, String reason, Instant now) {
+        Objects.requireNonNull(adminId, "adminId");
+        Objects.requireNonNull(now, "now");
+        requireStatus(BusinessReviewStatus.PENDING, "Chỉ hồ sơ đang chờ mới được từ chối");
+        String normalizedReason = normalize(reason);
+        if (normalizedReason == null) {
+            throw new DomainRuleViolationException("rejection reason is required");
+        }
+        if (normalizedReason.length() > 500) {
+            throw new DomainRuleViolationException("rejection reason must not exceed 500 characters");
+        }
+        reviewStatus = BusinessReviewStatus.REJECTED;
+        rejectionReason = normalizedReason;
+        reviewedBy = adminId;
+        reviewedAt = now;
+        updatedAt = now;
+    }
+
+    private void requireStatus(BusinessReviewStatus expected, String message) {
+        if (reviewStatus != expected) {
+            throw new ReviewStateConflictException(message);
         }
     }
 
@@ -112,6 +175,22 @@ public class BusinessProfile {
 
     public String getAddress() {
         return address;
+    }
+
+    public BusinessReviewStatus getReviewStatus() {
+        return reviewStatus;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public UUID getReviewedBy() {
+        return reviewedBy;
+    }
+
+    public Instant getReviewedAt() {
+        return reviewedAt;
     }
 
     public Instant getCreatedAt() {

@@ -4,6 +4,7 @@ import com.influencer.business.core.domain.model.BusinessProfile;
 
 import java.time.Instant;
 import java.util.UUID;
+import com.influencer.business.core.domain.model.BusinessReviewStatus;
 
 public record BusinessProfileResponse(
         UUID id,
@@ -11,6 +12,10 @@ public record BusinessProfileResponse(
         String taxCode,
         String industry,
         String address,
+        BusinessReviewStatus reviewStatus,
+        String rejectionReason,
+        UUID reviewedBy,
+        Instant reviewedAt,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -21,6 +26,10 @@ public record BusinessProfileResponse(
                 domain.getTaxCode(),
                 domain.getIndustry(),
                 domain.getAddress(),
+                domain.getReviewStatus(),
+                domain.getRejectionReason(),
+                domain.getReviewedBy(),
+                domain.getReviewedAt(),
                 domain.getCreatedAt(),
                 domain.getUpdatedAt());
     }

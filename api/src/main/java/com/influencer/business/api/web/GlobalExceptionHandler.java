@@ -6,6 +6,7 @@ import com.influencer.business.core.domain.exception.DomainException;
 import com.influencer.business.core.domain.exception.DomainRuleViolationException;
 import com.influencer.business.core.domain.exception.IdentityLinkException;
 import com.influencer.business.core.domain.exception.OperationNotPermittedException;
+import com.influencer.business.core.domain.exception.ReviewStateConflictException;
 import com.influencer.business.core.domain.exception.TaxCodeAlreadyUsedException;
 import com.influencer.business.core.domain.exception.UpstreamServiceException;
 import org.springframework.http.HttpStatus;
@@ -30,6 +31,7 @@ public class GlobalExceptionHandler {
             CertificateNotFoundException.class, HttpStatus.NOT_FOUND,
             OperationNotPermittedException.class, HttpStatus.FORBIDDEN,
             DomainRuleViolationException.class, HttpStatus.UNPROCESSABLE_ENTITY,
+            ReviewStateConflictException.class, HttpStatus.CONFLICT,
             TaxCodeAlreadyUsedException.class, HttpStatus.CONFLICT,
             // koc/identity-service khong kha dung — loi ha tang, khong phai bug noi bo (500)
             UpstreamServiceException.class, HttpStatus.BAD_GATEWAY,

@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 009-add-business-profile-review
+      author: business-service
+      changes:
+        - sql:
+            dbms: postgresql
+            sql: |
+              ALTER TABLE business_profiles
+                ADD COLUMN review_status varchar(16),
+                ADD COLUMN rejection_reason text,
+                ADD COLUMN reviewed_by uuid,
+                ADD COLUMN reviewed_at timestamp(6) without time zone;
+
+              UPDATE business_profiles
+                 SET review_status = 'APPROVED'
+               WHERE review_status IS NULL;
+
+              ALTER TABLE business_profiles
+                ALTER COLUMN review_status SET DEFAULT 'PENDING',
+                ALTER COLUMN review_status SET NOT NULL,
+                ADD CONSTRAINT ck_business_profiles_review_status
+                  CHECK (review_status IN ('PENDING', 'APPROVED', 'REJECTED'));

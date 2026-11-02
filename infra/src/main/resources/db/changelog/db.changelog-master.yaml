@@ -12,3 +12,5 @@ databaseChangeLog:
       file: db/changelog/changes/007-certificates-file-storage.yaml
   - include:
       file: db/changelog/changes/008-create-business-audit-log.yaml
+  - include:
+      file: db/changelog/changes/009-add-business-profile-review.yaml

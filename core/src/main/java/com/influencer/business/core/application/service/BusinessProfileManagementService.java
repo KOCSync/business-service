@@ -11,6 +11,7 @@ import com.influencer.business.core.domain.exception.TaxCodeAlreadyUsedException
 import com.influencer.business.core.domain.model.BusinessAuditEventType;
 import com.influencer.business.core.domain.model.BusinessAuditLog;
 import com.influencer.business.core.domain.model.BusinessProfile;
+import com.influencer.business.core.domain.model.BusinessReviewStatus;
 import com.influencer.business.core.domain.model.UserRole;
 
 import java.time.Clock;
@@ -46,7 +47,7 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
         if (actorId != null) {
             auditLog.append(BusinessAuditLog.append(saved.getId(),
                     BusinessAuditLog.ENTITY_PROFILE, saved.getId(),
-                    BusinessAuditEventType.PROFILE_CREATED, null, null, actorId,
+                    BusinessAuditEventType.PROFILE_CREATED, null, saved.getReviewStatus().name(), actorId,
                     BusinessAuditLog.json("companyName", saved.getCompanyName(),
                             "industry", saved.getIndustry()),
                     clock.instant()));
@@ -67,11 +68,11 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
 
     @Override
     public BusinessProfile update(Actor actor, UUID profileId, UpdateCommand command) {
-        assertCanManage(actor, profileId);
+        assertAdmin(actor);
         BusinessProfile profile = repository.findById(profileId)
                 .orElseThrow(() -> new BusinessProfileNotFoundException(profileId));
         assertTaxCodeUnique(command.taxCode(), profileId);
-        profile.applyPatch(command.companyName(), command.taxCode(),
+        profile.applyAdminPatch(command.companyName(), command.taxCode(),
                 command.industry(), command.address(), clock.instant());
         BusinessProfile saved = repository.save(profile);
         UUID actorId = actor == null ? null : actor.userId();
@@ -90,6 +91,43 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
                     "Tài khoản chưa liên kết doanh nghiệp — tạo hồ sơ trước khi sửa");
         }
         return update(actor, actor.businessProfileId(), command);
+    }
+
+    @Override
+    public BusinessProfile submit(Actor actor, UUID profileId) {
+        assertAdmin(actor);
+        BusinessProfile profile = load(profileId);
+        String from = profile.getReviewStatus().name();
+        profile.submitForReview(clock.instant());
+        BusinessProfile saved = repository.save(profile);
+        appendReviewAudit(saved, BusinessAuditEventType.PROFILE_SUBMITTED, from,
+                saved.getReviewStatus().name(), actor.userId(), null);
+        return saved;
+    }
+
+    @Override
+    public BusinessProfile approve(Actor actor, UUID profileId) {
+        assertAdmin(actor);
+        BusinessProfile profile = load(profileId);
+        String from = profile.getReviewStatus().name();
+        profile.approve(actor.userId(), clock.instant());
+        BusinessProfile saved = repository.save(profile);
+        appendReviewAudit(saved, BusinessAuditEventType.PROFILE_APPROVED, from,
+                BusinessReviewStatus.APPROVED.name(), actor.userId(), null);
+        return saved;
+    }
+
+    @Override
+    public BusinessProfile reject(Actor actor, UUID profileId, String reason) {
+        assertAdmin(actor);
+        BusinessProfile profile = load(profileId);
+        String from = profile.getReviewStatus().name();
+        profile.reject(actor.userId(), reason, clock.instant());
+        BusinessProfile saved = repository.save(profile);
+        appendReviewAudit(saved, BusinessAuditEventType.PROFILE_REJECTED, from,
+                BusinessReviewStatus.REJECTED.name(), actor.userId(),
+                BusinessAuditLog.json("reason", saved.getRejectionReason()));
+        return saved;
     }
 
     @Override
@@ -124,16 +162,20 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
     }
 
     /** BUSINESS chỉ được động vào đúng hồ sơ của mình (tenant boundary BR-8.3). */
-    private void assertCanManage(Actor actor, UUID profileId) {
-        if (actor == null || actor.role() != UserRole.BUSINESS) {
-            return;
+    private BusinessProfile load(UUID profileId) {
+        return repository.findById(profileId)
+                .orElseThrow(() -> new BusinessProfileNotFoundException(profileId));
+    }
+
+    private void assertAdmin(Actor actor) {
+        if (actor == null || actor.role() != UserRole.ADMIN) {
+            throw new OperationNotPermittedException("Chỉ Admin được duyệt hồ sơ doanh nghiệp");
         }
-        if (actor.businessProfileId() == null) {
-            throw new OperationNotPermittedException(
-                    "Tài khoản chưa liên kết doanh nghiệp — tạo hồ sơ trước khi sửa");
-        }
-        if (!actor.businessProfileId().equals(profileId)) {
-            throw new OperationNotPermittedException("Không có quyền chỉnh sửa hồ sơ doanh nghiệp khác");
-        }
+    }
+
+    private void appendReviewAudit(BusinessProfile profile, BusinessAuditEventType eventType,
+                                   String statusFrom, String statusTo, UUID actorId, String payload) {
+        auditLog.append(BusinessAuditLog.append(profile.getId(), BusinessAuditLog.ENTITY_PROFILE,
+                profile.getId(), eventType, statusFrom, statusTo, actorId, payload, clock.instant()));
     }
 }

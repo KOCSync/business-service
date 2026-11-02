@@ -104,6 +104,10 @@ public class BusinessProfilePersistenceAdapter implements BusinessProfileReposit
         entity.setTaxCode(domain.getTaxCode());
         entity.setIndustry(domain.getIndustry());
         entity.setAddress(domain.getAddress());
+        entity.setReviewStatus(domain.getReviewStatus());
+        entity.setRejectionReason(domain.getRejectionReason());
+        entity.setReviewedBy(domain.getReviewedBy());
+        entity.setReviewedAt(toLocalDateTime(domain.getReviewedAt()));
         entity.setCreatedAt(toLocalDateTime(domain.getCreatedAt()));
         entity.setUpdatedAt(toLocalDateTime(domain.getUpdatedAt()));
         entity.setVersion(domain.getVersion());
@@ -117,16 +121,20 @@ public class BusinessProfilePersistenceAdapter implements BusinessProfileReposit
                 entity.getTaxCode(),
                 entity.getIndustry(),
                 entity.getAddress(),
+                entity.getReviewStatus(),
+                entity.getRejectionReason(),
+                entity.getReviewedBy(),
+                toInstant(entity.getReviewedAt()),
                 toInstant(entity.getCreatedAt()),
                 toInstant(entity.getUpdatedAt()),
                 entity.getVersion());
     }
 
     private static LocalDateTime toLocalDateTime(Instant instant) {
-        return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
+        return instant == null ? null : LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 
     private static Instant toInstant(LocalDateTime localDateTime) {
-        return localDateTime.toInstant(ZoneOffset.UTC);
+        return localDateTime == null ? null : localDateTime.toInstant(ZoneOffset.UTC);
     }
 }

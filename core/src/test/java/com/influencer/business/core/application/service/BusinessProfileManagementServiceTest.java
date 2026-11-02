@@ -6,12 +6,15 @@ import com.influencer.business.core.application.port.in.ManageBusinessProfileUse
 import com.influencer.business.core.application.port.out.BusinessAuditLogPort;
 import com.influencer.business.core.application.port.out.BusinessProfileRepositoryPort;
 import com.influencer.business.core.application.port.out.IdentityLinkPort;
+import com.influencer.business.core.domain.exception.BusinessProfileNotFoundException;
 import com.influencer.business.core.domain.exception.IdentityLinkException;
 import com.influencer.business.core.domain.exception.OperationNotPermittedException;
+import com.influencer.business.core.domain.exception.ReviewStateConflictException;
 import com.influencer.business.core.domain.exception.TaxCodeAlreadyUsedException;
 import com.influencer.business.core.domain.model.BusinessAuditEventType;
 import com.influencer.business.core.domain.model.BusinessAuditLog;
 import com.influencer.business.core.domain.model.BusinessProfile;
+import com.influencer.business.core.domain.model.BusinessReviewStatus;
 import com.influencer.business.core.domain.model.UserRole;
 import org.junit.jupiter.api.Test;
 
@@ -88,11 +91,16 @@ class BusinessProfileManagementServiceTest {
     }
 
     @Test
-    void update_businessTryingOtherTenant_isRejected() {
+    void update_businessIsRejectedEvenForOwnProfile() {
         Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, UUID.randomUUID());
-        UUID someoneElsesProfileId = UUID.randomUUID();
+        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
 
-        assertThatThrownBy(() -> service().update(business, someoneElsesProfileId,
+        assertThatThrownBy(() -> service().update(business, profile.getId(),
+                new UpdateCommand("New Name", null, null, null)))
+                .isInstanceOf(OperationNotPermittedException.class);
+
+        Actor moderator = new Actor(UUID.randomUUID(), UserRole.MODERATOR, null);
+        assertThatThrownBy(() -> service().update(moderator, profile.getId(),
                 new UpdateCommand("New Name", null, null, null)))
                 .isInstanceOf(OperationNotPermittedException.class);
     }
@@ -108,6 +116,63 @@ class BusinessProfileManagementServiceTest {
 
         assertThat(updated.getCompanyName()).isEqualTo("New Name");
         assertThat(updated.getUpdatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void reviewFlow_recordsAuditAndAllowsResubmit() {
+        Actor businessWithoutTenant = new Actor(UUID.randomUUID(), UserRole.BUSINESS, null);
+        BusinessProfile profile = service().create(businessWithoutTenant, COMMAND);
+        Actor admin = new Actor(UUID.randomUUID(), UserRole.ADMIN, null);
+
+        BusinessProfile rejected = service().reject(admin, profile.getId(), "Fix address");
+        assertThat(rejected.getReviewStatus()).isEqualTo(BusinessReviewStatus.REJECTED);
+
+        service().update(admin, profile.getId(), new UpdateCommand(null, null, null, "New address"));
+        BusinessProfile submitted = service().submit(admin, profile.getId());
+        assertThat(submitted.getReviewStatus()).isEqualTo(BusinessReviewStatus.PENDING);
+        BusinessProfile approved = service().approve(admin, profile.getId());
+
+        assertThat(approved.getReviewStatus()).isEqualTo(BusinessReviewStatus.APPROVED);
+        assertThat(auditLog.logs).extracting(BusinessAuditLog::getEventType)
+                .contains(BusinessAuditEventType.PROFILE_REJECTED,
+                        BusinessAuditEventType.PROFILE_SUBMITTED,
+                        BusinessAuditEventType.PROFILE_APPROVED);
+        BusinessAuditLog submitLog = auditLog.logs.stream()
+                .filter(log -> log.getEventType() == BusinessAuditEventType.PROFILE_SUBMITTED)
+                .findFirst().orElseThrow();
+        assertThat(submitLog.getActorId()).isEqualTo(admin.userId());
+        assertThat(submitLog.getStatusFrom()).isEqualTo("REJECTED");
+        assertThat(submitLog.getStatusTo()).isEqualTo("PENDING");
+    }
+
+    @Test
+    void nonAdminCannotReview() {
+        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, profile.getId());
+
+        assertThatThrownBy(() -> service().approve(business, profile.getId()))
+                .isInstanceOf(OperationNotPermittedException.class);
+        assertThatThrownBy(() -> service().reject(business, profile.getId(), "nope"))
+                .isInstanceOf(OperationNotPermittedException.class);
+    }
+
+    @Test
+    void update_adminCanUpdateRejectedAndApprovedProfiles() {
+        Actor admin = new Actor(UUID.randomUUID(), UserRole.ADMIN, null);
+        BusinessProfile rejected = repository.save(BusinessProfile.create("Rejected", null, null, null, NOW));
+        service().reject(admin, rejected.getId(), "Fix it");
+        BusinessProfile updatedRejected = service().update(admin, rejected.getId(),
+                new UpdateCommand("Rejected Fixed", null, null, null));
+
+        BusinessProfile approved = repository.save(BusinessProfile.create("Approved", null, null, null, NOW));
+        service().approve(admin, approved.getId());
+        BusinessProfile updatedApproved = service().update(admin, approved.getId(),
+                new UpdateCommand("Approved Fixed", null, null, null));
+
+        assertThat(updatedRejected.getCompanyName()).isEqualTo("Rejected Fixed");
+        assertThat(updatedRejected.getReviewStatus()).isEqualTo(BusinessReviewStatus.REJECTED);
+        assertThat(updatedApproved.getCompanyName()).isEqualTo("Approved Fixed");
+        assertThat(updatedApproved.getReviewStatus()).isEqualTo(BusinessReviewStatus.APPROVED);
     }
 
     @Test

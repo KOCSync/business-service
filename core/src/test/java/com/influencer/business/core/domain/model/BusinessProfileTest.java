@@ -1,6 +1,7 @@
 package com.influencer.business.core.domain.model;
 
 import com.influencer.business.core.domain.exception.DomainRuleViolationException;
+import com.influencer.business.core.domain.exception.ReviewStateConflictException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -24,6 +25,7 @@ class BusinessProfileTest {
         assertThat(profile.getIndustry()).isNull();
         assertThat(profile.getCreatedAt()).isEqualTo(T1);
         assertThat(profile.getUpdatedAt()).isEqualTo(T1);
+        assertThat(profile.getReviewStatus()).isEqualTo(BusinessReviewStatus.PENDING);
     }
 
     @Test
@@ -37,7 +39,7 @@ class BusinessProfileTest {
     void applyPatch_nullFieldsKeepOldValues_andTouchesUpdatedAt() {
         BusinessProfile profile = BusinessProfile.create("Biz Co", "0123", "retail", "HN", T1);
 
-        profile.applyPatch(null, "0456", null, null, T2);
+        profile.applyAdminPatch(null, "0456", null, null, T2);
 
         assertThat(profile.getCompanyName()).isEqualTo("Biz Co");
         assertThat(profile.getTaxCode()).isEqualTo("0456");
@@ -50,7 +52,7 @@ class BusinessProfileTest {
     void applyPatch_blankStringClearsOptionalField() {
         BusinessProfile profile = BusinessProfile.create("Biz Co", "0123", null, null, T1);
 
-        profile.applyPatch(null, "   ", null, null, T2);
+        profile.applyAdminPatch(null, "   ", null, null, T2);
 
         assertThat(profile.getTaxCode()).isNull();
         assertThat(profile.getUpdatedAt()).isEqualTo(T2);
@@ -60,7 +62,7 @@ class BusinessProfileTest {
     void applyPatch_nothingChanged_keepsUpdatedAt() {
         BusinessProfile profile = BusinessProfile.create("Biz Co", null, null, null, T1);
 
-        profile.applyPatch(null, null, null, null, T2);
+        profile.applyAdminPatch(null, null, null, null, T2);
 
         assertThat(profile.getUpdatedAt()).isEqualTo(T1);
     }
@@ -69,16 +71,76 @@ class BusinessProfileTest {
     void applyPatch_rejectsBlankCompanyName() {
         BusinessProfile profile = BusinessProfile.create("Biz Co", null, null, null, T1);
 
-        assertThatThrownBy(() -> profile.applyPatch("", null, null, null, T2))
+        assertThatThrownBy(() -> profile.applyAdminPatch("", null, null, null, T2))
                 .isInstanceOf(DomainRuleViolationException.class);
     }
 
     @Test
     void restore_keepsGivenId() {
         UUID id = UUID.randomUUID();
-        BusinessProfile profile = BusinessProfile.restore(id, "Biz Co", null, null, null, T1, T1, 0L);
+        BusinessProfile profile = BusinessProfile.restore(id, "Biz Co", null, null, null,
+                BusinessReviewStatus.APPROVED, null, null, null, T1, T1, 0L);
 
         assertThat(profile.getId()).isEqualTo(id);
         assertThat(profile.getVersion()).isEqualTo(0L);
+    }
+
+    @Test
+    void reject_thenAdminEditsAndSubmits_clearsReviewMetadata() {
+        BusinessProfile profile = BusinessProfile.create("Biz Co", null, null, null, T1);
+        UUID adminId = UUID.randomUUID();
+
+        profile.reject(adminId, "  Thiếu địa chỉ  ", T2);
+
+        assertThat(profile.getReviewStatus()).isEqualTo(BusinessReviewStatus.REJECTED);
+        assertThat(profile.getRejectionReason()).isEqualTo("Thiếu địa chỉ");
+        assertThat(profile.getReviewedBy()).isEqualTo(adminId);
+        assertThat(profile.getReviewedAt()).isEqualTo(T2);
+
+        profile.applyAdminPatch(null, null, null, "Hà Nội", T2.plusSeconds(1));
+        profile.submitForReview(T2.plusSeconds(2));
+
+        assertThat(profile.getReviewStatus()).isEqualTo(BusinessReviewStatus.PENDING);
+        assertThat(profile.getRejectionReason()).isNull();
+        assertThat(profile.getReviewedBy()).isNull();
+        assertThat(profile.getReviewedAt()).isNull();
+    }
+
+    @Test
+    void approveAndReject_onlyAcceptPending() {
+        BusinessProfile approved = BusinessProfile.create("A", null, null, null, T1);
+        approved.approve(UUID.randomUUID(), T2);
+
+        assertThatThrownBy(() -> approved.approve(UUID.randomUUID(), T2))
+                .isInstanceOf(ReviewStateConflictException.class);
+
+        BusinessProfile rejected = BusinessProfile.create("B", null, null, null, T1);
+        rejected.reject(UUID.randomUUID(), "invalid", T2);
+
+        assertThatThrownBy(() -> rejected.reject(UUID.randomUUID(), "again", T2))
+                .isInstanceOf(ReviewStateConflictException.class);
+    }
+
+    @Test
+    void submit_onlyAcceptsRejected() {
+        BusinessProfile pending = BusinessProfile.create("A", null, null, null, T1);
+        assertThatThrownBy(() -> pending.submitForReview(T2))
+                .isInstanceOf(ReviewStateConflictException.class);
+
+        BusinessProfile approved = BusinessProfile.create("B", null, null, null, T1);
+        approved.approve(UUID.randomUUID(), T2);
+        assertThatThrownBy(() -> approved.submitForReview(T2.plusSeconds(1)))
+                .isInstanceOf(ReviewStateConflictException.class);
+    }
+
+    @Test
+    void reject_requiresReasonWithAtMost500Characters() {
+        BusinessProfile missingReason = BusinessProfile.create("A", null, null, null, T1);
+        assertThatThrownBy(() -> missingReason.reject(UUID.randomUUID(), "  ", T2))
+                .isInstanceOf(DomainRuleViolationException.class);
+
+        BusinessProfile longReason = BusinessProfile.create("B", null, null, null, T1);
+        assertThatThrownBy(() -> longReason.reject(UUID.randomUUID(), "x".repeat(501), T2))
+                .isInstanceOf(DomainRuleViolationException.class);
     }
 }

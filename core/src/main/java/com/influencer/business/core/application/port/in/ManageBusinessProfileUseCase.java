@@ -4,26 +4,33 @@ import com.influencer.business.core.domain.model.BusinessProfile;
 
 import java.util.UUID;
 
-/** CRUD hồ sơ doanh nghiệp. Phép gọi endpoint quản trị nằm ở api layer (@PreAuthorize). */
+/** Các lệnh quản lý và duyệt hồ sơ doanh nghiệp. */
 public interface ManageBusinessProfileUseCase {
 
     record CreateCommand(String companyName, String taxCode, String industry, String address) {
     }
 
-    /** Field null = giữ nguyên (patch semantics). */
+    /** Field null giữ nguyên giá trị hiện tại. */
     record UpdateCommand(String companyName, String taxCode, String industry, String address) {
     }
 
-    /**
-     * Tạo hồ sơ; nếu caller là BUSINESS chưa có tenant thì tự link luôn
-     * (fail-closed: link lỗi thì hồ sơ bị xóa bù).
-     */
+    /** Tạo hồ sơ; tài khoản Business chưa có tenant sẽ được tự động liên kết. */
     BusinessProfile create(Actor actor, CreateCommand command);
 
+    /** Chỉ Admin được cập nhật dữ liệu hồ sơ. */
     BusinessProfile update(Actor actor, UUID profileId, UpdateCommand command);
 
     /** Sửa hồ sơ của chính caller (lấy tenant từ JWT) — BR-8.3. */
     BusinessProfile updateMine(Actor actor, UpdateCommand command);
+
+    /** Admin gửi lại hồ sơ đã bị từ chối sau khi chỉnh sửa. */
+    BusinessProfile submit(Actor actor, UUID profileId);
+
+    /** Admin phê duyệt hồ sơ đang chờ. */
+    BusinessProfile approve(Actor actor, UUID profileId);
+
+    /** Admin từ chối hồ sơ đang chờ, bắt buộc có lý do. */
+    BusinessProfile reject(Actor actor, UUID profileId, String reason);
 
     void delete(UUID profileId);
 }
