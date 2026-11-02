@@ -48,6 +48,9 @@ app:
   security:
     jwk-set-uri: ${JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+  # Secret CUA business-service, dung de bao ve /api/v1/internal/**.
+  internal:
+    secret: ${BUSINESS_INTERNAL_SECRET:}
   identity:
     base-url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
     # F2: default rong (KHONG con "changeme-...") + guard trong record:
