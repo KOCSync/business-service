@@ -16,6 +16,11 @@ dependencies {
     // Session/Filter (Hibernate) cho aspect — infra khai implementation nen khong truyen qua
     implementation 'org.hibernate.orm:hibernate-core'
 
+    // Step 10 — producer cho topic business.profile.reviewed (transactional outbox)
+    implementation 'org.springframework.kafka:spring-kafka'
+    // JpaRepository cua infra truyen xuyen den apps (publisher claimPendingBatch)
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }
 

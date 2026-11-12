@@ -43,7 +43,10 @@ public class BusinessController {
     @ResponseStatus(HttpStatus.CREATED)
     public BusinessProfileResponse create(@Valid @RequestBody CreateBusinessProfileRequest request,
                                           @AuthenticationPrincipal Jwt jwt) {
-        return BusinessProfileResponse.from(manageUseCase.create(toActor(jwt), request.toCommand()));
+        // F15: bắt owner từ JWT (sub + email) ngay lúc tạo — phục vụ email duyệt hồ sơ.
+        return BusinessProfileResponse.from(manageUseCase.create(toActor(jwt),
+                request.toCommand(UUID.fromString(jwt.getSubject()),
+                        jwt.getClaimAsString(TokenClaims.EMAIL))));
     }
 
     @GetMapping

@@ -7,7 +7,16 @@ import java.util.UUID;
 /** Các lệnh quản lý và duyệt hồ sơ doanh nghiệp. */
 public interface ManageBusinessProfileUseCase {
 
-    record CreateCommand(String companyName, String taxCode, String industry, String address) {
+    /**
+     * ownerUserId/ownerEmail lấy từ JWT của BUSINESS lúc tạo hồ sơ (F15) —
+     * phục vụ email duyệt hồ sơ; null khi Admin tạo hộ (không backfill).
+     */
+    record CreateCommand(String companyName, String taxCode, String industry, String address,
+                         UUID ownerUserId, String ownerEmail) {
+
+        public CreateCommand(String companyName, String taxCode, String industry, String address) {
+            this(companyName, taxCode, industry, address, null, null);
+        }
     }
 
     /** Field null giữ nguyên giá trị hiện tại. */

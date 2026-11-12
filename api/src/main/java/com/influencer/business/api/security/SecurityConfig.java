@@ -12,10 +12,13 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import com.influencer.business.core.application.port.out.IdentityStatusPort;
 
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +29,10 @@ import java.util.Locale;
  *
  * <p>Verify qua JWKS (RS256) — identity-service công bố
  * {@code /.well-known/jwks.json}; không còn phụ thuộc shared secret.</p>
+ *
+ * <p>Sau khi verify token, {@link UserStatusFilter} đối chiếu trạng thái hiện hành
+ * của user ở identity-service — chặn BANNED/LOCKED còn giữ JWT cũ (cache TTL ngắn,
+ * fail-open khi identity lỗi).</p>
  */
 @Configuration
 @EnableMethodSecurity
@@ -33,10 +40,12 @@ public class SecurityConfig {
 
     private final String jwkSetUri;
     private final String allowedOrigins;
+    private final IdentityStatusPort identityStatusPort;
 
-    public SecurityConfig(WebSecurityProperties properties) {
+    public SecurityConfig(WebSecurityProperties properties, IdentityStatusPort identityStatusPort) {
         this.jwkSetUri = properties.jwkSetUri();
         this.allowedOrigins = properties.allowedOrigins();
+        this.identityStatusPort = identityStatusPort;
     }
 
     private static final String[] PUBLIC_URLS = {
@@ -58,7 +67,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/internal/**").permitAll()
                         .anyRequest().authenticated()
                 )
-                .oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
+                .oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                .addFilterAfter(new UserStatusFilter(identityStatusPort), BearerTokenAuthenticationFilter.class);
 
         return http.build();
     }

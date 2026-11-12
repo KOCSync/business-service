@@ -4,6 +4,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     // jakarta validation cho @ConfigurationProperties (F2: @NotBlank/@Size)
     implementation 'org.springframework.boot:spring-boot-starter-validation'
+    // Jackson serialize payload outbox (businessName/reason co ky tu dac biet)
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
     implementation 'org.liquibase:liquibase-core'
     // RestClient — gọi identity-service
     implementation 'org.springframework:spring-web'
@@ -12,4 +14,8 @@ dependencies {
     // SEC-8 — S3/MinIO storage cho certificates (S3-compatible, free)
     implementation platform('software.amazon.awssdk:bom:2.25.0')
     implementation 'software.amazon.awssdk:s3'
+
+    // MockRestServiceServer (RestClient) — jackson serialize request body cho JSON match
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'com.fasterxml.jackson.core:jackson-databind'
 }

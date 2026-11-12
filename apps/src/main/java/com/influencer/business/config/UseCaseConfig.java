@@ -3,7 +3,9 @@ package com.influencer.business.config;
 import com.influencer.business.core.application.port.in.ManageCertificateUseCase;
 import com.influencer.business.core.application.port.in.ReviewCertificateUseCase;
 import com.influencer.business.core.application.port.out.BusinessAuditLogPort;
+import com.influencer.business.core.application.port.out.BusinessNotificationPort;
 import com.influencer.business.core.application.port.out.BusinessProfileRepositoryPort;
+import com.influencer.business.core.application.port.out.DomainEventPublisher;
 import com.influencer.business.core.application.port.out.CertificateRepositoryPort;
 import com.influencer.business.core.application.port.out.FileStoragePort;
 import com.influencer.business.core.application.port.out.IdentityLinkPort;
@@ -11,8 +13,10 @@ import com.influencer.business.core.application.service.BusinessProfileManagemen
 import com.influencer.business.core.application.service.BusinessProfileQueryService;
 import com.influencer.business.core.application.service.CertificateService;
 import com.influencer.business.core.application.service.ReviewCertificateService;
+import com.influencer.business.infra.messaging.NotificationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestClient;
 
 import java.time.Clock;
 
@@ -33,8 +37,18 @@ public class UseCaseConfig {
             BusinessProfileRepositoryPort repository,
             IdentityLinkPort identityLinkPort,
             BusinessAuditLogPort auditLog,
+            DomainEventPublisher eventPublisher,
             Clock clock) {
-        return new BusinessProfileManagementService(repository, identityLinkPort, auditLog, clock);
+        return new BusinessProfileManagementService(repository, identityLinkPort, auditLog,
+                eventPublisher, clock);
+    }
+
+    /** F15: đơn vị gửi email là notification-service (8089, SEC-10). */
+    @Bean
+    BusinessNotificationPort businessNotificationPort(RestClient.Builder restClientBuilder,
+                                                      NotificationProperties notificationProperties) {
+        return new com.influencer.business.infra.messaging.NotificationRestClientAdapter(
+                restClientBuilder, notificationProperties);
     }
 
     @Bean

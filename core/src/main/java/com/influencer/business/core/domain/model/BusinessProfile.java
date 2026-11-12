@@ -9,8 +9,10 @@ import java.util.UUID;
 
 /**
  * Aggregate root hồ sơ công ty — Business tự nhập/sửa (FR-01/FR-02).
- * Không lưu user_id: chiều tham chiếu duy nhất nằm ở
- * identity.users.business_profile_id trỏ về đây.
+ * Lưu owner_user_id/owner_email (lấy từ JWT của Business lúc tạo hồ sơ,
+ * migration 010) phục vụ email duyệt hồ sơ qua notification-service (F15).
+ * Chiều tham chiếu chính vẫn nằm ở identity.users.business_profile_id;
+ * owner ở đây là dữ liệu liên hệ để gửi thông báo, không dùng làm join.
  *
  * <p>Không annotation JPA/Lombok — persistence adapter (infra) giữ entity riêng.</p>
  */
@@ -21,6 +23,8 @@ public class BusinessProfile {
     private String taxCode;
     private String industry;
     private String address;
+    private UUID ownerUserId;
+    private String ownerEmail;
     private BusinessReviewStatus reviewStatus;
     private String rejectionReason;
     private UUID reviewedBy;
@@ -31,7 +35,8 @@ public class BusinessProfile {
     private long version;
 
     private BusinessProfile(UUID id, String companyName, String taxCode, String industry,
-                            String address, BusinessReviewStatus reviewStatus, String rejectionReason,
+                            String address, UUID ownerUserId, String ownerEmail,
+                            BusinessReviewStatus reviewStatus, String rejectionReason,
                             UUID reviewedBy, Instant reviewedAt, Instant createdAt, Instant updatedAt,
                             long version) {
         this.id = Objects.requireNonNull(id, "id");
@@ -39,6 +44,8 @@ public class BusinessProfile {
         this.taxCode = normalize(taxCode);
         this.industry = normalize(industry);
         this.address = normalize(address);
+        this.ownerUserId = ownerUserId;
+        this.ownerEmail = normalizeOwnerEmail(ownerEmail);
         this.reviewStatus = Objects.requireNonNull(reviewStatus, "reviewStatus");
         this.rejectionReason = normalize(rejectionReason);
         this.reviewedBy = reviewedBy;
@@ -50,9 +57,17 @@ public class BusinessProfile {
 
     public static BusinessProfile create(String companyName, String taxCode, String industry,
                                          String address, Instant now) {
+        return create(companyName, taxCode, industry, address, null, null, now);
+    }
+
+    /** Tạo hồ sơ kèm owner (user_id + email lấy từ JWT của BUSINESS — F15). */
+    public static BusinessProfile create(String companyName, String taxCode, String industry,
+                                         String address, UUID ownerUserId, String ownerEmail,
+                                         Instant now) {
         Objects.requireNonNull(now, "now");
         return new BusinessProfile(UUID.randomUUID(), companyName, taxCode, industry, address,
-                BusinessReviewStatus.PENDING, null, null, null, now, now, 0L);
+                ownerUserId, ownerEmail, BusinessReviewStatus.PENDING, null, null, null,
+                now, now, 0L);
     }
 
     /** Dựng lại từ persistence — không sinh id/timestamp mới. */
@@ -60,8 +75,19 @@ public class BusinessProfile {
                                           String address, BusinessReviewStatus reviewStatus,
                                           String rejectionReason, UUID reviewedBy, Instant reviewedAt,
                                           Instant createdAt, Instant updatedAt, long version) {
-        return new BusinessProfile(id, companyName, taxCode, industry, address, reviewStatus,
+        return restore(id, companyName, taxCode, industry, address, null, null, reviewStatus,
                 rejectionReason, reviewedBy, reviewedAt, createdAt, updatedAt, version);
+    }
+
+    /** Dựng lại từ persistence (đầy đủ, có owner — migration 010). */
+    public static BusinessProfile restore(UUID id, String companyName, String taxCode, String industry,
+                                          String address, UUID ownerUserId, String ownerEmail,
+                                          BusinessReviewStatus reviewStatus,
+                                          String rejectionReason, UUID reviewedBy, Instant reviewedAt,
+                                          Instant createdAt, Instant updatedAt, long version) {
+        return new BusinessProfile(id, companyName, taxCode, industry, address, ownerUserId,
+                ownerEmail, reviewStatus, rejectionReason, reviewedBy, reviewedAt, createdAt,
+                updatedAt, version);
     }
 
     /** Admin patch: field null giữ nguyên; trạng thái duyệt không thay đổi. */
@@ -157,6 +183,11 @@ public class BusinessProfile {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
+    /** Email liên hệ (owner) — trim; rỗng coi như null (hồ sơ cũ chưa backfill). */
+    private static String normalizeOwnerEmail(String value) {
+        return normalize(value);
+    }
+
     public UUID getId() {
         return id;
     }
@@ -187,6 +218,14 @@ public class BusinessProfile {
 
     public UUID getReviewedBy() {
         return reviewedBy;
+    }
+
+    public UUID getOwnerUserId() {
+        return ownerUserId;
+    }
+
+    public String getOwnerEmail() {
+        return ownerEmail;
     }
 
     public Instant getReviewedAt() {

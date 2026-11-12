@@ -5,12 +5,15 @@ import com.influencer.business.core.application.port.in.ManageBusinessProfileUse
 import com.influencer.business.core.application.port.in.ManageBusinessProfileUseCase.UpdateCommand;
 import com.influencer.business.core.application.port.out.BusinessAuditLogPort;
 import com.influencer.business.core.application.port.out.BusinessProfileRepositoryPort;
+import com.influencer.business.core.application.port.out.DomainEventPublisher;
 import com.influencer.business.core.application.port.out.IdentityLinkPort;
 import com.influencer.business.core.domain.exception.BusinessProfileNotFoundException;
 import com.influencer.business.core.domain.exception.IdentityLinkException;
 import com.influencer.business.core.domain.exception.OperationNotPermittedException;
 import com.influencer.business.core.domain.exception.ReviewStateConflictException;
 import com.influencer.business.core.domain.exception.TaxCodeAlreadyUsedException;
+import com.influencer.business.core.domain.event.BusinessProfileApprovedEvent;
+import com.influencer.business.core.domain.event.BusinessProfileRejectedEvent;
 import com.influencer.business.core.domain.model.BusinessAuditEventType;
 import com.influencer.business.core.domain.model.BusinessAuditLog;
 import com.influencer.business.core.domain.model.BusinessProfile;
@@ -41,9 +44,71 @@ class BusinessProfileManagementServiceTest {
     private final InMemoryRepository repository = new InMemoryRepository();
     private final RecordingIdentityLink identityLink = new RecordingIdentityLink();
     private final FakeAuditLog auditLog = new FakeAuditLog();
+    private final RecordingEventPublisher eventPublisher = new RecordingEventPublisher();
 
     private BusinessProfileManagementService service() {
-        return new BusinessProfileManagementService(repository, identityLink, auditLog, CLOCK);
+        return new BusinessProfileManagementService(repository, identityLink, auditLog,
+                eventPublisher, CLOCK);
+    }
+
+    @Test
+    void approve_phatSuKienApprovedCoOwnerEmail() {
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, null);
+        UUID ownerUserId = business.userId();
+        BusinessProfile profile = service().create(business,
+                new CreateCommand("Biz Co", "0123", null, null, ownerUserId, "owner@mocskin.vn"));
+        Actor admin = new Actor(UUID.randomUUID(), UserRole.ADMIN, null);
+
+        service().approve(admin, profile.getId());
+
+        assertThat(eventPublisher.events).hasSize(1);
+        assertThat(eventPublisher.events.get(0)).isInstanceOf(BusinessProfileApprovedEvent.class);
+        BusinessProfileApprovedEvent event =
+                (BusinessProfileApprovedEvent) eventPublisher.events.get(0);
+        assertThat(event.businessId()).isEqualTo(profile.getId());
+        assertThat(event.ownerUserId()).isEqualTo(ownerUserId);
+        assertThat(event.ownerEmail()).isEqualTo("owner@mocskin.vn");
+        assertThat(event.adminId()).isEqualTo(admin.userId());
+        assertThat(event.reviewedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void reject_phatSuKienRejectedDuLyDo() {
+        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null,
+                UUID.randomUUID(), "owner@mocskin.vn", NOW));
+        Actor admin = new Actor(UUID.randomUUID(), UserRole.ADMIN, null);
+
+        service().reject(admin, profile.getId(), "Thieu dia chi");
+
+        assertThat(eventPublisher.events).hasSize(1);
+        assertThat(eventPublisher.events.get(0)).isInstanceOf(BusinessProfileRejectedEvent.class);
+        BusinessProfileRejectedEvent event =
+                (BusinessProfileRejectedEvent) eventPublisher.events.get(0);
+        assertThat(event.reason()).isEqualTo("Thieu dia chi");
+        assertThat(event.ownerUserId()).isEqualTo(profile.getOwnerUserId());
+        assertThat(event.ownerEmail()).isEqualTo("owner@mocskin.vn");
+    }
+
+    @Test
+    void create_quaAdmin_kenOwnerNullVanLuu() {
+        Actor admin = new Actor(UUID.randomUUID(), UserRole.ADMIN, null);
+
+        service().create(admin, COMMAND);
+
+        BusinessProfile saved = repository.findAll().get(0);
+        assertThat(saved.getOwnerUserId()).isNull();
+        assertThat(saved.getOwnerEmail()).isNull();
+    }
+
+    @Test
+    void nonAdminCannotReview_khongPhatSuKien() {
+        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, profile.getId());
+
+        assertThatThrownBy(() -> service().approve(business, profile.getId()))
+                .isInstanceOf(OperationNotPermittedException.class);
+
+        assertThat(eventPublisher.events).isEmpty();
     }
 
     @Test
@@ -380,5 +445,10 @@ class BusinessProfileManagementServiceTest {
     private static final class FakeAuditLog implements BusinessAuditLogPort {
         final java.util.ArrayList<BusinessAuditLog> logs = new java.util.ArrayList<>();
         @Override public void append(BusinessAuditLog log) { logs.add(log); }
+    }
+
+    private static final class RecordingEventPublisher implements DomainEventPublisher {
+        final List<Object> events = new ArrayList<>();
+        @Override public void publish(Object event) { events.add(event); }
     }
 }

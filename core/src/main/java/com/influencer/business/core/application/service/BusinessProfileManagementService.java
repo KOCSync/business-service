@@ -4,10 +4,13 @@ import com.influencer.business.core.application.port.in.Actor;
 import com.influencer.business.core.application.port.in.ManageBusinessProfileUseCase;
 import com.influencer.business.core.application.port.out.BusinessAuditLogPort;
 import com.influencer.business.core.application.port.out.BusinessProfileRepositoryPort;
+import com.influencer.business.core.application.port.out.DomainEventPublisher;
 import com.influencer.business.core.application.port.out.IdentityLinkPort;
 import com.influencer.business.core.domain.exception.BusinessProfileNotFoundException;
 import com.influencer.business.core.domain.exception.OperationNotPermittedException;
 import com.influencer.business.core.domain.exception.TaxCodeAlreadyUsedException;
+import com.influencer.business.core.domain.event.BusinessProfileApprovedEvent;
+import com.influencer.business.core.domain.event.BusinessProfileRejectedEvent;
 import com.influencer.business.core.domain.model.BusinessAuditEventType;
 import com.influencer.business.core.domain.model.BusinessAuditLog;
 import com.influencer.business.core.domain.model.BusinessProfile;
@@ -23,15 +26,18 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
     private final BusinessProfileRepositoryPort repository;
     private final IdentityLinkPort identityLinkPort;
     private final BusinessAuditLogPort auditLog;
+    private final DomainEventPublisher eventPublisher;
     private final Clock clock;
 
     public BusinessProfileManagementService(BusinessProfileRepositoryPort repository,
                                             IdentityLinkPort identityLinkPort,
                                             BusinessAuditLogPort auditLog,
+                                            DomainEventPublisher eventPublisher,
                                             Clock clock) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.identityLinkPort = Objects.requireNonNull(identityLinkPort, "identityLinkPort");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
+        this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -40,7 +46,7 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
         assertTaxCodeUnique(command.taxCode(), null);
         BusinessProfile profile = BusinessProfile.create(
                 command.companyName(), command.taxCode(), command.industry(), command.address(),
-                clock.instant());
+                command.ownerUserId(), command.ownerEmail(), clock.instant());
         BusinessProfile saved = repository.save(profile);
 
         UUID actorId = actor == null ? null : actor.userId();
@@ -133,6 +139,10 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
         BusinessProfile saved = repository.save(profile);
         appendReviewAudit(saved, BusinessAuditEventType.PROFILE_APPROVED, from,
                 BusinessReviewStatus.APPROVED.name(), actor.userId(), null);
+        // Email duyệt chỉ đi khi DB commit (listener AFTER_COMMIT ở infra).
+        eventPublisher.publish(new BusinessProfileApprovedEvent(saved.getId(),
+                saved.getCompanyName(), saved.getOwnerUserId(), saved.getOwnerEmail(),
+                actor.userId(), saved.getReviewedAt()));
         return saved;
     }
 
@@ -146,6 +156,9 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
         appendReviewAudit(saved, BusinessAuditEventType.PROFILE_REJECTED, from,
                 BusinessReviewStatus.REJECTED.name(), actor.userId(),
                 BusinessAuditLog.json("reason", saved.getRejectionReason()));
+        eventPublisher.publish(new BusinessProfileRejectedEvent(saved.getId(),
+                saved.getCompanyName(), saved.getOwnerUserId(), saved.getOwnerEmail(),
+                saved.getRejectionReason(), actor.userId(), saved.getReviewedAt()));
         return saved;
     }
 

@@ -41,6 +41,17 @@ spring:
     mapper:
       accept-case-insensitive-enums: true
 
+  # Step 10 — producer cho topic business.profile.reviewed (outbox @Scheduled).
+  # acks=all + idempotence: khong mat/khong sai thu tu trong phien tay.
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+
 # Gom theo prefix của @ConfigurationProperties (F3):
 #   app.security.*  -> WebSecurityProperties  (api)
 #   app.identity.*  -> IdentityLinkProperties (infra)
@@ -57,11 +68,26 @@ app:
     # thiếu/rong/ngan hon 16 ky tu -> service tu choi khoi dong.
     # Secret CUA identity-service (env IDENTITY_INTERNAL_SECRET).
     internal-secret: ${IDENTITY_INTERNAL_SECRET:}
+    # IdentityStatusAdapter dung cung base-url + internal-secret de tra trang thai
+    # hien hanh cua user (chan BANNED/LOCKED con giu JWT cu) — cache 60s, fail-open.
   # koc-service (gate BR-0.1: tra kycStatus khi invite KOC)
   koc:
     base-url: ${KOC_SERVICE_URL:http://localhost:8087}
     # Secret CUA koc-service — KocEligibilityAdapter gui khi goi koc.
     internal-secret: ${KOC_INTERNAL_SECRET:}
+  # F15 — notification-service (email duyệt/từ chối hồ sơ doanh nghiệp).
+  # Secret CUA notification-service theo quy ước SEC-10 (env NOTIFICATION_INTERNAL_SECRET).
+  notification:
+    base-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8089}
+    internal-secret: ${NOTIFICATION_INTERNAL_SECRET:}
+  # Step 10 — duong Kafka cho su kien review ho so.
+  # rest-enabled: AFTER_COMMIT goi REST notification-service (duong chinh hien tai).
+  # Khi cat chuyen sang Kafka: set PROFILE_REVIEW_REST_ENABLED=false
+  # va bat consumer ben notification-service (PROFILE_REVIEW_KAFKA_ENABLED=true).
+  profile-review:
+    rest-enabled: ${PROFILE_REVIEW_REST_ENABLED:true}
+  profile-review-outbox:
+    publish-delay-ms: ${PROFILE_REVIEW_OUTBOX_DELAY_MS:1000}
   # SEC-8/BR-8.4 — file storage cho certificates
   # Mac dinh s3 (MinIO/S3 presigned URL — cloud storage theo yeu cau de tai).
   # Chi dung local (disk + download endpoint) khi set STORAGE_TYPE=local.

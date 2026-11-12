@@ -104,6 +104,8 @@ public class BusinessProfilePersistenceAdapter implements BusinessProfileReposit
         entity.setTaxCode(domain.getTaxCode());
         entity.setIndustry(domain.getIndustry());
         entity.setAddress(domain.getAddress());
+        entity.setOwnerUserId(domain.getOwnerUserId());
+        entity.setOwnerEmail(domain.getOwnerEmail());
         entity.setReviewStatus(domain.getReviewStatus());
         entity.setRejectionReason(domain.getRejectionReason());
         entity.setReviewedBy(domain.getReviewedBy());
@@ -121,6 +123,8 @@ public class BusinessProfilePersistenceAdapter implements BusinessProfileReposit
                 entity.getTaxCode(),
                 entity.getIndustry(),
                 entity.getAddress(),
+                entity.getOwnerUserId(),
+                entity.getOwnerEmail(),
                 entity.getReviewStatus(),
                 entity.getRejectionReason(),
                 entity.getReviewedBy(),

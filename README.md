@@ -24,7 +24,9 @@ PostgreSQL · cấu trúc hexagonal 4 module (`api` / `core` / `infra` / `apps`)
 # 2. Biến môi trường — copy .env.example -> .env rồi điền (.env KHÔNG commit)
 #    bắt buộc: SPRING_DATASOURCE_PASSWORD, IDENTITY_INTERNAL_SECRET (>=16 ký tự),
 #              KOC_INTERNAL_SECRET (gọi koc gate BR-0.1),
-#              BUSINESS_INTERNAL_SECRET (service khác gọi /internal — >=16 ký tự)
+#              BUSINESS_INTERNAL_SECRET (service khác gọi /internal — >=16 ký tự),
+#              NOTIFICATION_INTERNAL_SECRET (gọi notification — F15),
+#              STORAGE_SIGNED_URL_SECRET (ký presigned URL certificate)
 
 # 3. Build
 .\gradlew.bat build
@@ -33,7 +35,7 @@ PostgreSQL · cấu trúc hexagonal 4 module (`api` / `core` / `infra` / `apps`)
 java -jar apps\build\libs\business-service.jar
 ```
 
-- **Liquibase** tự tạo bảng khi khởi động (`db/changelog`, changeset 001–009).
+- **Liquibase** tự tạo bảng khi khởi động (`db/changelog`, changeset 001–011).
 - JWKS verify token từ `identity-service` (`/.well-known/jwks.json`).
 
 ## API chính (Swagger: `/swagger-ui.html`)
@@ -101,23 +103,37 @@ PUT /api/v1/businesses/certificates/{id}/review
 ## Kiểm thử
 
 ```powershell
-.\gradlew.bat test        # 46 unit tests (hồ sơ + duyệt hồ sơ + audit + internal API)
+.\gradlew.bat test        # 76 unit tests (hồ sơ + duyệt hồ sơ + audit + internal API + outbox + BANNED filter + rate limit)
 ```
 
-e2e (ngoài repo, temp): certificate upload → review → approved;
-invitation mock flow ở koc-service (confirm-knowledge → accept).
+e2e (ngoài repo, temp): certificate upload → review → approved → presigned download.
 Flow duyệt hồ sơ: create → admin reject → business PUT /mine sửa → POST /mine/submit
 → admin approve → GET /internal/{id}/review-status = APPROVED.
 
 ## Bảo mật
 
 - JWKS RS256 (không shared secret cho user token)
+- **UserStatusFilter** — sau khi verify JWT, đối chiếu trạng thái user qua
+  identity-service (`GET /api/v1/internal/users/{id}/status`, cache TTL 60s,
+  fail-open khi identity lỗi): chặn 403 với BANNED/LOCKED còn giữ JWT cũ
 - Internal secrets tách theo service, chỉ đọc từ env: `IDENTITY_INTERNAL_SECRET`
-  (gọi identity), `KOC_INTERNAL_SECRET` (gọi koc) — fail-fast nếu thiếu (<16 ký tự)
+  (gọi identity), `KOC_INTERNAL_SECRET` (gọi koc), `NOTIFICATION_INTERNAL_SECRET`
+  (gọi notification — F15) — fail-fast nếu thiếu (<16 ký tự)
 - `BUSINESS_INTERNAL_SECRET`: service khác gọi `/api/v1/internal/**` — header
   `X-Internal-Secret`, so sánh constant-time `MessageDigest.isEqual`,
   fail-fast khi khởi động nếu thiếu (<16 ký tự)
+- Rate limit (Bucket4j): `POST /mine/submit` 5 lần/giờ theo user
 - `.env` nằm ngoài git (`.gitignore`); repo chỉ chứa `.env.example`
 - Lỗi hạ tầng upstream → `502 ProblemDetail`, không lộ body service khác
   (truncated 200 ký tự)
 - File upload giới hạn 5MB (guard trong core) + multipart 6MB/8MB (application.yml)
+
+## Thông báo & sự kiện (F15 / Step 10)
+
+- Approve/reject hồ sơ phát domain event; listener AFTER_COMMIT gọi
+  notification-service gửi email cho owner (REST, đường chính hiện tại).
+- Song song đó, sự kiện `business.profile.reviewed` ghi vào
+  `business_profile_review_outbox` **cùng transaction** với hồ sơ, publisher
+  `@Scheduled` dual-publish Kafka (`business.profile.reviewed`, acks=all +
+  idempotent). Cut-over REST → Kafka: đặt
+  `PROFILE_REVIEW_REST_ENABLED=false` và bật consumer bên notification-service.

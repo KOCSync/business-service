@@ -40,6 +40,13 @@ public class BusinessProfileJpaEntity {
     @Column(columnDefinition = "TEXT")
     private String address;
 
+    /** Owner lấy từ JWT lúc tạo hồ sơ (F15) — nullable với hồ sơ cũ, không backfill. */
+    @Column(name = "owner_user_id")
+    private UUID ownerUserId;
+
+    @Column(name = "owner_email")
+    private String ownerEmail;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "review_status", nullable = false, length = 16)
     private BusinessReviewStatus reviewStatus;
@@ -102,6 +109,22 @@ public class BusinessProfileJpaEntity {
 
     public void setAddress(String address) {
         this.address = address;
+    }
+
+    public UUID getOwnerUserId() {
+        return ownerUserId;
+    }
+
+    public void setOwnerUserId(UUID ownerUserId) {
+        this.ownerUserId = ownerUserId;
+    }
+
+    public String getOwnerEmail() {
+        return ownerEmail;
+    }
+
+    public void setOwnerEmail(String ownerEmail) {
+        this.ownerEmail = ownerEmail;
     }
 
     public BusinessReviewStatus getReviewStatus() {
