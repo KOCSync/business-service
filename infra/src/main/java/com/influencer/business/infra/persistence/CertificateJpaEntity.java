@@ -1,5 +1,11 @@
 package com.influencer.business.infra.persistence;
 
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import jakarta.persistence.EntityListeners;
 import com.influencer.business.core.domain.model.BusinessCertificate;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -29,7 +35,23 @@ import java.util.UUID;
 @Table(name = "business_certificates")
 @FilterDef(name = "tenantFilter", parameters = @ParamDef(name = "tenantId", type = UUID.class))
 @Filter(name = "tenantFilter", condition = "business_profile_id = :tenantId")
+@EntityListeners(AuditingEntityListener.class)
 public class CertificateJpaEntity {
+
+    // ----- 4 cột audit (Spring Data JPA auditing, JpaAuditingConfig) -----
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+    @CreatedBy
+    @Column(name = "created_by", updatable = false)
+    private UUID createdBy;
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+    @LastModifiedBy
+    @Column(name = "updated_by")
+    private UUID updatedBy;
+
 
     @Id
     @Column(name = "id", nullable = false)

@@ -1,5 +1,9 @@
 package com.influencer.business.infra.persistence;
 
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import jakarta.persistence.EntityListeners;
 import com.influencer.business.core.domain.model.BusinessReviewStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,7 +26,17 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "business_profiles")
+@EntityListeners(AuditingEntityListener.class)
 public class BusinessProfileJpaEntity {
+
+    // ----- 4 cột audit (Spring Data JPA auditing, JpaAuditingConfig) -----
+    @CreatedBy
+    @Column(name = "created_by", updatable = false)
+    private UUID createdBy;
+    @LastModifiedBy
+    @Column(name = "updated_by")
+    private UUID updatedBy;
+
 
     @Id
     @Column(name = "id", nullable = false)

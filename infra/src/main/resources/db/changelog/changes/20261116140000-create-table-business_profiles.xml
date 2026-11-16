@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261116140000-create-table-business_profiles" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="business_profiles"/></not>
+        </preConditions>
+        <comment>Hồ sơ công ty (FR-37, FC5) — tenant của Business. review_status: PENDING → APPROVED / REJECTED.</comment>
+
+        <sql>
+            CREATE TABLE business_profiles (
+                id               uuid,
+                company_name     varchar(255),
+                tax_code         varchar(255),
+                industry         varchar(255),
+                address          text,
+                owner_user_id    uuid,
+                owner_email      varchar(255),
+                review_status    varchar(16),
+                rejection_reason text,
+                reviewed_by      uuid,
+                reviewed_at      timestamptz,
+                version          bigint,
+                created_at       timestamptz,
+                created_by       uuid,
+                updated_at       timestamptz,
+                updated_by       uuid
+            );
+            CREATE INDEX idx_business_profiles_id ON business_profiles (id);
+            CREATE INDEX idx_business_profiles_owner_user_id ON business_profiles (owner_user_id);
+            CREATE INDEX idx_business_profiles_tax_code ON business_profiles (tax_code);
+            CREATE INDEX idx_business_profiles_review_status ON business_profiles (review_status);
+        </sql>
+
+        <rollback>
+            <sql>DROP TABLE business_profiles;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -20,16 +20,18 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: validate
+      ddl-auto: none   # như campaign/identity: schema do database-migration quản lý, Hibernate không đối chiếu
     show-sql: false
     properties:
       hibernate:
         format_sql: true
 
-  # Bảng do Liquibase tạo/đối chiếu (IF NOT EXISTS — khớp schema cũ của DB)
+  # Schema chuẩn nằm ở repo database-migration (changelog/business/) — Job trên k8s chạy, service KHÔNG tự migrate.
+  # infra/src/main/resources/db/changelog/ là bản sao để chạy local: LIQUIBASE_ENABLED=true.
+  # Sửa schema: sửa bên database-migration trước, rồi copy sang đây (changeset có precondition nên chạy trùng vẫn an toàn).
   liquibase:
-    enabled: ${LIQUIBASE_ENABLED:true}
-    change-log: classpath:db/changelog/db.changelog-master.yaml
+    enabled: ${LIQUIBASE_ENABLED:false}
+    change-log: classpath:db/changelog/db.changelog-master.xml
 
   # Giay chung nhan (multipart) - toan bo file <= 5MB (guard them trong CertificateService)
   servlet:
