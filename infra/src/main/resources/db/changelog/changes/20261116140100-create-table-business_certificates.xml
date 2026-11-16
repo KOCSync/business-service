@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261116140100-create-table-business_certificates" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="business_certificates"/></not>
+        </preConditions>
+        <comment>Giấy chứng nhận sản phẩm (FR-41) — cần ≥1 bản APPROVED để mời KOC.</comment>
+
+        <sql>
+            CREATE TABLE business_certificates (
+                id                  uuid,
+                business_profile_id uuid,
+                name                varchar(200),
+                file_type           varchar(100),
+                file_path           varchar(500),
+                file_size           bigint,
+                status              varchar(16),
+                submitted_at        timestamptz,
+                reviewed_at         timestamptz,
+                review_notes        text,
+                created_at          timestamptz,
+                created_by          uuid,
+                updated_at          timestamptz,
+                updated_by          uuid
+            );
+            CREATE INDEX idx_business_certificates_id ON business_certificates (id);
+            CREATE INDEX idx_business_certificates_business_profile_id ON business_certificates (business_profile_id);
+        </sql>
+
+        <rollback>
+            <sql>DROP TABLE business_certificates;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

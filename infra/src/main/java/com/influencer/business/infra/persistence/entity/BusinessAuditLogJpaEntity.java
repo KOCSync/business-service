@@ -1,5 +1,11 @@
 package com.influencer.business.infra.persistence.entity;
 
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import jakarta.persistence.EntityListeners;
 import com.influencer.business.core.domain.model.BusinessAuditEventType;
 import com.influencer.business.core.domain.model.BusinessAuditLog;
 import jakarta.persistence.Column;
@@ -15,7 +21,23 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "business_audit_log")
+@EntityListeners(AuditingEntityListener.class)
 public class BusinessAuditLogJpaEntity {
+
+    // ----- 4 cột audit (Spring Data JPA auditing, JpaAuditingConfig) -----
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+    @CreatedBy
+    @Column(name = "created_by", updatable = false)
+    private UUID createdBy;
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+    @LastModifiedBy
+    @Column(name = "updated_by")
+    private UUID updatedBy;
+
 
     @Id @Column(name = "id", nullable = false)
     private UUID id;

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261116140300-create-table-business_profile_review_outbox" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="business_profile_review_outbox"/></not>
+        </preConditions>
+        <comment>Outbox kết quả duyệt hồ sơ công ty gửi notification.</comment>
+
+        <sql>
+            CREATE TABLE business_profile_review_outbox (
+                event_id     uuid,
+                business_id  uuid,
+                decision     varchar(16),
+                payload      text,
+                occurred_at  timestamptz,
+                published_at timestamptz,
+                attempts     integer,
+                created_at   timestamptz,
+                created_by   uuid,
+                updated_at   timestamptz,
+                updated_by   uuid
+            );
+            CREATE INDEX idx_business_profile_review_outbox_event_id ON business_profile_review_outbox (event_id);
+            CREATE INDEX idx_business_profile_review_outbox_published_at ON business_profile_review_outbox (published_at);
+        </sql>
+
+        <rollback>
+            <sql>DROP TABLE business_profile_review_outbox;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
