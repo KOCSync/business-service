@@ -64,9 +64,11 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
                     clock.instant()));
         }
 
-        // BUSINESS chưa link thì tự link luôn — khỏi copy UUID đi link tay.
+        // BUSINESS tự đăng ký: chưa link, hoặc link trỏ tới hồ sơ không còn tồn tại (tài khoản cũ,
+        // DB business bị tạo lại) thì tự link vào hồ sơ vừa tạo — không cần Admin.
         // Fail-closed: link lỗi thì xóa bù hồ sơ vừa tạo, không để mồ côi.
-        if (actor != null && actor.role() == UserRole.BUSINESS && actor.businessProfileId() == null) {
+        if (actor != null && actor.role() == UserRole.BUSINESS
+                && (actor.businessProfileId() == null || !repository.existsById(actor.businessProfileId()))) {
             try {
                 identityLinkPort.linkCaller(actor.userId(), saved.getId());
             } catch (RuntimeException e) {
