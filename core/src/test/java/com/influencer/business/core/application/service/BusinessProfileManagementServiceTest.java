@@ -137,11 +137,23 @@ class BusinessProfileManagementServiceTest {
 
     @Test
     void create_businessWithTenant_doesNotLink() {
-        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, UUID.randomUUID());
+        BusinessProfile existing = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, existing.getId());
 
         service().create(business, COMMAND);
 
         assertThat(identityLink.linkedProfileId).isNull();
+    }
+
+    @Test
+    void create_businessWithStaleTenant_relinksCaller() {
+        // Tài khoản cũ: token trỏ tới hồ sơ không còn trong DB business → tự link lại
+        Actor business = new Actor(UUID.randomUUID(), UserRole.BUSINESS, UUID.randomUUID());
+
+        BusinessProfile created = service().create(business, COMMAND);
+
+        assertThat(identityLink.linkedUserId).isEqualTo(business.userId());
+        assertThat(identityLink.linkedProfileId).isEqualTo(created.getId());
     }
 
     @Test

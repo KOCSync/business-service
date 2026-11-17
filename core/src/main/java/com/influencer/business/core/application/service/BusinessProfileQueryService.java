@@ -33,7 +33,7 @@ public class BusinessProfileQueryService implements GetBusinessProfileQuery {
     public BusinessProfile getMine(Actor actor) {
         if (actor == null || actor.businessProfileId() == null) {
             throw new OperationNotPermittedException(
-                    "Tài khoản chưa liên kết doanh nghiệp — nhờ ADMIN gán businessProfileId ở identity-service");
+                    "Chưa có hồ sơ công ty — tạo hồ sơ (POST /api/v1/businesses), hệ thống tự liên kết vào tài khoản");
         }
         return load(actor.businessProfileId());
     }
