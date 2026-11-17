@@ -38,9 +38,10 @@ public class UseCaseConfig {
             IdentityLinkPort identityLinkPort,
             BusinessAuditLogPort auditLog,
             DomainEventPublisher eventPublisher,
-            Clock clock) {
+            Clock clock,
+            CertificateRepositoryPort certificateRepository) {
         return new BusinessProfileManagementService(repository, identityLinkPort, auditLog,
-                eventPublisher, clock);
+                eventPublisher, clock, certificateRepository);
     }
 
     /** F15: đơn vị gửi email là notification-service (8089, SEC-10). */

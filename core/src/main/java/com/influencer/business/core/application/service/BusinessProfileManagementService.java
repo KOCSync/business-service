@@ -4,8 +4,10 @@ import com.influencer.business.core.application.port.in.Actor;
 import com.influencer.business.core.application.port.in.ManageBusinessProfileUseCase;
 import com.influencer.business.core.application.port.out.BusinessAuditLogPort;
 import com.influencer.business.core.application.port.out.BusinessProfileRepositoryPort;
+import com.influencer.business.core.application.port.out.CertificateRepositoryPort;
 import com.influencer.business.core.application.port.out.DomainEventPublisher;
 import com.influencer.business.core.application.port.out.IdentityLinkPort;
+import com.influencer.business.core.domain.exception.DomainRuleViolationException;
 import com.influencer.business.core.domain.exception.BusinessProfileNotFoundException;
 import com.influencer.business.core.domain.exception.OperationNotPermittedException;
 import com.influencer.business.core.domain.exception.TaxCodeAlreadyUsedException;
@@ -28,17 +30,20 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
     private final BusinessAuditLogPort auditLog;
     private final DomainEventPublisher eventPublisher;
     private final Clock clock;
+    private final CertificateRepositoryPort certificateRepository;
 
     public BusinessProfileManagementService(BusinessProfileRepositoryPort repository,
                                             IdentityLinkPort identityLinkPort,
                                             BusinessAuditLogPort auditLog,
                                             DomainEventPublisher eventPublisher,
-                                            Clock clock) {
+                                            Clock clock,
+                                            CertificateRepositoryPort certificateRepository) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.identityLinkPort = Objects.requireNonNull(identityLinkPort, "identityLinkPort");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.certificateRepository = Objects.requireNonNull(certificateRepository, "certificateRepository");
     }
 
     @Override
@@ -134,6 +139,12 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
     public BusinessProfile approve(Actor actor, UUID profileId) {
         assertAdmin(actor);
         BusinessProfile profile = load(profileId);
+        // Duyệt gộp (FC5): giấy chứng nhận sản phẩm duyệt TRƯỚC, rồi mới duyệt thông tin công ty.
+        // Hồ sơ APPROVED = mở khoá toàn bộ (tạo chiến dịch + mời KOC).
+        if (!certificateRepository.existsApprovedByBusinessProfileId(profileId)) {
+            throw new DomainRuleViolationException(
+                    "Cần duyệt ít nhất một giấy chứng nhận sản phẩm trước khi duyệt hồ sơ công ty");
+        }
         String from = profile.getReviewStatus().name();
         profile.approve(actor.userId(), clock.instant());
         BusinessProfile saved = repository.save(profile);

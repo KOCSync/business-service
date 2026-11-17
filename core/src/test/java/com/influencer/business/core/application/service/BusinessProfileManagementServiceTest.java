@@ -5,6 +5,9 @@ import com.influencer.business.core.application.port.in.ManageBusinessProfileUse
 import com.influencer.business.core.application.port.in.ManageBusinessProfileUseCase.UpdateCommand;
 import com.influencer.business.core.application.port.out.BusinessAuditLogPort;
 import com.influencer.business.core.application.port.out.BusinessProfileRepositoryPort;
+import com.influencer.business.core.application.port.out.CertificateRepositoryPort;
+import com.influencer.business.core.domain.model.BusinessCertificate;
+import com.influencer.business.core.domain.exception.DomainRuleViolationException;
 import com.influencer.business.core.application.port.out.DomainEventPublisher;
 import com.influencer.business.core.application.port.out.IdentityLinkPort;
 import com.influencer.business.core.domain.exception.BusinessProfileNotFoundException;
@@ -45,10 +48,20 @@ class BusinessProfileManagementServiceTest {
     private final RecordingIdentityLink identityLink = new RecordingIdentityLink();
     private final FakeAuditLog auditLog = new FakeAuditLog();
     private final RecordingEventPublisher eventPublisher = new RecordingEventPublisher();
+    /** Hồ sơ nào đã có giấy chứng nhận được duyệt (điều kiện duyệt hồ sơ) */
+    private final java.util.Set<UUID> approvedCertificateOf = new java.util.HashSet<>();
+    private boolean allCertificatesApproved = true;
 
     private BusinessProfileManagementService service() {
         return new BusinessProfileManagementService(repository, identityLink, auditLog,
-                eventPublisher, CLOCK);
+                eventPublisher, CLOCK, new CertificateRepositoryPort() {
+                    @Override public BusinessCertificate save(BusinessCertificate c) { return c; }
+                    @Override public Optional<BusinessCertificate> findById(UUID id) { return Optional.empty(); }
+                    @Override public List<BusinessCertificate> findByBusinessProfileId(UUID id) { return List.of(); }
+                    @Override public boolean existsApprovedByBusinessProfileId(UUID id) {
+                        return allCertificatesApproved || approvedCertificateOf.contains(id);
+                    }
+                });
     }
 
     @Test
@@ -451,4 +464,21 @@ class BusinessProfileManagementServiceTest {
         final List<Object> events = new ArrayList<>();
         @Override public void publish(Object event) { events.add(event); }
     }
+
+    @Test
+    void approve_chuaCoGiayChungNhanDuocDuyet_bichan() {
+        allCertificatesApproved = false;
+        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null, NOW));
+        Actor admin = new Actor(UUID.randomUUID(), UserRole.ADMIN, null);
+
+        assertThatThrownBy(() -> service().approve(admin, profile.getId()))
+                .isInstanceOf(DomainRuleViolationException.class);
+        assertThat(repository.findById(profile.getId()).orElseThrow().getReviewStatus())
+                .isEqualTo(BusinessReviewStatus.PENDING);
+
+        approvedCertificateOf.add(profile.getId());
+        assertThat(service().approve(admin, profile.getId()).getReviewStatus())
+                .isEqualTo(BusinessReviewStatus.APPROVED);
+    }
+
 }

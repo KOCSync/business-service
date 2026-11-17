@@ -83,6 +83,11 @@ public class CertificateService implements ManageCertificateUseCase {
     }
 
     @Override
+    public List<BusinessCertificate> listByBusiness(UUID businessProfileId) {
+        return certificateRepository.findByBusinessProfileId(businessProfileId);
+    }
+
+    @Override
     public List<BusinessCertificate> listMine(Actor actor) {
         requireProfile(actor);
         return certificateRepository.findByBusinessProfileId(actor.businessProfileId());

@@ -97,6 +97,15 @@ public class CertificateController {
         return manageUseCase.hasApprovedCertificate(toActor(jwt));
     }
 
+    /** Admin / Moderator xem giấy của một doanh nghiệp để duyệt (kèm link tải đã ký, hạn 5 phút). */
+    @GetMapping("/business/{businessId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
+    public List<CertificateResponse> listByBusiness(@PathVariable UUID businessId) {
+        return manageUseCase.listByBusiness(businessId).stream()
+                .map(cert -> CertificateResponse.from(cert, fileUrl(cert)))
+                .toList();
+    }
+
     @PutMapping("/{id}/review")
     @PreAuthorize("hasRole('ADMIN')")
     public CertificateResponse review(@PathVariable UUID id,
