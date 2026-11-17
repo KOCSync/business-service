@@ -11,6 +11,7 @@ import com.influencer.business.core.domain.exception.TaxCodeAlreadyUsedException
 import com.influencer.business.core.domain.exception.UpstreamServiceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -70,6 +71,14 @@ public class GlobalExceptionHandler {
      * Optimistic lock (@Version): hồ sơ vừa được thay đổi bởi request khác —
      * trả 409 để client tải lại, thay vì ghi đè mất dữ liệu (F1).
      */
+    /** Lỗi dữ liệu từ DB không phải trùng mã số thuế (adapter đã dịch lỗi trùng) — 422 kèm log nguyên nhân. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ProblemDetail handleDataIntegrity(DataIntegrityViolationException e) {
+        log.warn("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY,
+                "Dữ liệu không hợp lệ (quá dài hoặc sai định dạng), kiểm tra lại các trường");
+    }
+
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ProblemDetail handleOptimisticLock(OptimisticLockingFailureException e) {
         log.warn("Optimistic lock conflict", e);

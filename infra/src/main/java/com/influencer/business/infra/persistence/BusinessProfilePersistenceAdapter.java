@@ -59,11 +59,22 @@ public class BusinessProfilePersistenceAdapter implements BusinessProfileReposit
             throw new OptimisticLockingFailureException("Version conflict on business_profiles", e);
         } catch (DataIntegrityViolationException e) {
             // F4 — chống race: pre-check core vừa lọt nhưng insert song song đã chiếm mã trước.
-            if (profile.getTaxCode() != null) {
+            // Chỉ lỗi TRÙNG (23505) mới là "mã số thuế đã dùng". Lỗi dữ liệu khác khi Business sửa
+            // hồ sơ của chính mình (quá dài, NOT NULL, ...) ném tiếp → 422, không báo nhầm 409.
+            if (profile.getTaxCode() != null && isUniqueViolation(e)) {
                 throw new TaxCodeAlreadyUsedException(profile.getTaxCode());
             }
             throw e;
         }
+    }
+
+    private static boolean isUniqueViolation(DataIntegrityViolationException e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
