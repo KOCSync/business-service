@@ -8,17 +8,18 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Aggregate root hồ sơ công ty — Business tự nhập/sửa (FR-01/FR-02).
- * Lưu owner_user_id/owner_email (lấy từ JWT của Business lúc tạo hồ sơ,
- * migration 010) phục vụ email duyệt hồ sơ qua notification-service (F15).
- * Chiều tham chiếu chính vẫn nằm ở identity.users.business_profile_id;
- * owner ở đây là dữ liệu liên hệ để gửi thông báo, không dùng làm join.
+ * Aggregate root hÃ¡Â»â€œ sÃ†Â¡ cÃƒÂ´ng ty Ã¢â‚¬â€ Business tÃ¡Â»Â± nhÃ¡ÂºÂ­p/sÃ¡Â»Â­a (FR-01/FR-02).
+ * LÃ†Â°u owner_user_id/owner_email (lÃ¡ÂºÂ¥y tÃ¡Â»Â« JWT cÃ¡Â»Â§a Business lÃƒÂºc tÃ¡ÂºÂ¡o hÃ¡Â»â€œ sÃ†Â¡,
+ * migration 010) phÃ¡Â»Â¥c vÃ¡Â»Â¥ email duyÃ¡Â»â€¡t hÃ¡Â»â€œ sÃ†Â¡ qua notification-service (F15).
+ * ChiÃ¡Â»Âu tham chiÃ¡ÂºÂ¿u chÃƒÂ­nh vÃ¡ÂºÂ«n nÃ¡ÂºÂ±m Ã¡Â»Å¸ identity.users.business_profile_id;
+ * owner Ã¡Â»Å¸ Ã„â€˜ÃƒÂ¢y lÃƒÂ  dÃ¡Â»Â¯ liÃ¡Â»â€¡u liÃƒÂªn hÃ¡Â»â€¡ Ã„â€˜Ã¡Â»Æ’ gÃ¡Â»Â­i thÃƒÂ´ng bÃƒÂ¡o, khÃƒÂ´ng dÃƒÂ¹ng lÃƒÂ m join.
  *
- * <p>Không annotation JPA/Lombok — persistence adapter (infra) giữ entity riêng.</p>
+ * <p>KhÃƒÂ´ng annotation JPA/Lombok Ã¢â‚¬â€ persistence adapter (infra) giÃ¡Â»Â¯ entity riÃƒÂªng.</p>
  */
 public class BusinessProfile {
 
     private final UUID id;
+    private final String code;
     private String companyName;
     private String taxCode;
     private String industry;
@@ -31,15 +32,15 @@ public class BusinessProfile {
     private Instant reviewedAt;
     private final Instant createdAt;
     private Instant updatedAt;
-    /** Optimistic-lock version (JPA @Version) — kỹ thuật, không phải dữ liệu nghiệp vụ. */
     private long version;
 
-    private BusinessProfile(UUID id, String companyName, String taxCode, String industry,
+    private BusinessProfile(UUID id, String code, String companyName, String taxCode, String industry,
                             String address, UUID ownerUserId, String ownerEmail,
                             BusinessReviewStatus reviewStatus, String rejectionReason,
                             UUID reviewedBy, Instant reviewedAt, Instant createdAt, Instant updatedAt,
                             long version) {
         this.id = Objects.requireNonNull(id, "id");
+        this.code = Objects.requireNonNull(code, "code");
         this.companyName = requireCompanyName(companyName);
         this.taxCode = normalize(taxCode);
         this.industry = normalize(industry);
@@ -55,42 +56,47 @@ public class BusinessProfile {
         this.version = version;
     }
 
+    /** Default code prefix for simple creation (used by tests and legacy flows). */
+    private static final String DEFAULT_CODE_PREFIX = "BSN";
+    private static final java.security.SecureRandom CODE_RANDOM = new java.security.SecureRandom();
+
     public static BusinessProfile create(String companyName, String taxCode, String industry,
                                          String address, Instant now) {
-        return create(companyName, taxCode, industry, address, null, null, now);
+        String code = DEFAULT_CODE_PREFIX + String.format("%06d", CODE_RANDOM.nextInt(1_000_000));
+        return create(code, companyName, taxCode, industry, address, null, null, now);
     }
 
-    /** Tạo hồ sơ kèm owner (user_id + email lấy từ JWT của BUSINESS — F15). */
-    public static BusinessProfile create(String companyName, String taxCode, String industry,
+    /** TÃ¡ÂºÂ¡o hÃ¡Â»â€œ sÃ†Â¡ kÃƒÂ¨m owner (user_id + email lÃ¡ÂºÂ¥y tÃ¡Â»Â« JWT cÃ¡Â»Â§a BUSINESS Ã¢â‚¬â€ F15). */
+    public static BusinessProfile create(String code, String companyName, String taxCode, String industry,
                                          String address, UUID ownerUserId, String ownerEmail,
                                          Instant now) {
         Objects.requireNonNull(now, "now");
-        return new BusinessProfile(UUID.randomUUID(), companyName, taxCode, industry, address,
+        return new BusinessProfile(UUID.randomUUID(), code, companyName, taxCode, industry, address,
                 ownerUserId, ownerEmail, BusinessReviewStatus.PENDING, null, null, null,
                 now, now, 0L);
     }
 
-    /** Dựng lại từ persistence — không sinh id/timestamp mới. */
-    public static BusinessProfile restore(UUID id, String companyName, String taxCode, String industry,
+    /** DÃ¡Â»Â±ng lÃ¡ÂºÂ¡i tÃ¡Â»Â« persistence Ã¢â‚¬â€ khÃƒÂ´ng sinh id/timestamp mÃ¡Â»â€ºi. */
+    public static BusinessProfile restore(UUID id, String code, String companyName, String taxCode, String industry,
                                           String address, BusinessReviewStatus reviewStatus,
                                           String rejectionReason, UUID reviewedBy, Instant reviewedAt,
                                           Instant createdAt, Instant updatedAt, long version) {
-        return restore(id, companyName, taxCode, industry, address, null, null, reviewStatus,
+        return restore(id, code, companyName, taxCode, industry, address, null, null, reviewStatus,
                 rejectionReason, reviewedBy, reviewedAt, createdAt, updatedAt, version);
     }
 
-    /** Dựng lại từ persistence (đầy đủ, có owner — migration 010). */
-    public static BusinessProfile restore(UUID id, String companyName, String taxCode, String industry,
+    /** DÃ¡Â»Â±ng lÃ¡ÂºÂ¡i tÃ¡Â»Â« persistence (Ã„â€˜Ã¡ÂºÂ§y Ã„â€˜Ã¡Â»Â§, cÃƒÂ³ owner Ã¢â‚¬â€ migration 010). */
+    public static BusinessProfile restore(UUID id, String code, String companyName, String taxCode, String industry,
                                           String address, UUID ownerUserId, String ownerEmail,
                                           BusinessReviewStatus reviewStatus,
                                           String rejectionReason, UUID reviewedBy, Instant reviewedAt,
                                           Instant createdAt, Instant updatedAt, long version) {
-        return new BusinessProfile(id, companyName, taxCode, industry, address, ownerUserId,
+        return new BusinessProfile(id, code, companyName, taxCode, industry, address, ownerUserId,
                 ownerEmail, reviewStatus, rejectionReason, reviewedBy, reviewedAt, createdAt,
                 updatedAt, version);
     }
 
-    /** Admin patch: field null giữ nguyên; trạng thái duyệt không thay đổi. */
+    /** Admin patch: field null giÃ¡Â»Â¯ nguyÃƒÂªn; trÃ¡ÂºÂ¡ng thÃƒÂ¡i duyÃ¡Â»â€¡t khÃƒÂ´ng thay Ã„â€˜Ã¡Â»â€¢i. */
     public void applyAdminPatch(String companyName, String taxCode, String industry, String address, Instant now) {
         applyPatch(companyName, taxCode, industry, address, now);
     }
@@ -120,10 +126,10 @@ public class BusinessProfile {
         }
     }
 
-    /** Gửi lại hồ sơ đã bị từ chối. Hồ sơ mới đã mặc định ở PENDING. */
+    /** GÃ¡Â»Â­i lÃ¡ÂºÂ¡i hÃ¡Â»â€œ sÃ†Â¡ Ã„â€˜ÃƒÂ£ bÃ¡Â»â€¹ tÃ¡Â»Â« chÃ¡Â»â€˜i. HÃ¡Â»â€œ sÃ†Â¡ mÃ¡Â»â€ºi Ã„â€˜ÃƒÂ£ mÃ¡ÂºÂ·c Ã„â€˜Ã¡Â»â€¹nh Ã¡Â»Å¸ PENDING. */
     public void submitForReview(Instant now) {
         Objects.requireNonNull(now, "now");
-        requireStatus(BusinessReviewStatus.REJECTED, "Chỉ hồ sơ bị từ chối mới được gửi duyệt lại");
+        requireStatus(BusinessReviewStatus.REJECTED, "ChÃ¡Â»â€° hÃ¡Â»â€œ sÃ†Â¡ bÃ¡Â»â€¹ tÃ¡Â»Â« chÃ¡Â»â€˜i mÃ¡Â»â€ºi Ã„â€˜Ã†Â°Ã¡Â»Â£c gÃ¡Â»Â­i duyÃ¡Â»â€¡t lÃ¡ÂºÂ¡i");
         reviewStatus = BusinessReviewStatus.PENDING;
         rejectionReason = null;
         reviewedBy = null;
@@ -134,7 +140,7 @@ public class BusinessProfile {
     public void approve(UUID adminId, Instant now) {
         Objects.requireNonNull(adminId, "adminId");
         Objects.requireNonNull(now, "now");
-        requireStatus(BusinessReviewStatus.PENDING, "Chỉ hồ sơ đang chờ mới được phê duyệt");
+        requireStatus(BusinessReviewStatus.PENDING, "ChÃ¡Â»â€° hÃ¡Â»â€œ sÃ†Â¡ Ã„â€˜ang chÃ¡Â»Â mÃ¡Â»â€ºi Ã„â€˜Ã†Â°Ã¡Â»Â£c phÃƒÂª duyÃ¡Â»â€¡t");
         reviewStatus = BusinessReviewStatus.APPROVED;
         rejectionReason = null;
         reviewedBy = adminId;
@@ -145,7 +151,7 @@ public class BusinessProfile {
     public void reject(UUID adminId, String reason, Instant now) {
         Objects.requireNonNull(adminId, "adminId");
         Objects.requireNonNull(now, "now");
-        requireStatus(BusinessReviewStatus.PENDING, "Chỉ hồ sơ đang chờ mới được từ chối");
+        requireStatus(BusinessReviewStatus.PENDING, "ChÃ¡Â»â€° hÃ¡Â»â€œ sÃ†Â¡ Ã„â€˜ang chÃ¡Â»Â mÃ¡Â»â€ºi Ã„â€˜Ã†Â°Ã¡Â»Â£c tÃ¡Â»Â« chÃ¡Â»â€˜i");
         String normalizedReason = normalize(reason);
         if (normalizedReason == null) {
             throw new DomainRuleViolationException("rejection reason is required");
@@ -166,7 +172,7 @@ public class BusinessProfile {
         }
     }
 
-    /** Tên công ty là dữ liệu bắt buộc — không cho blank, không cho lưu bản sao trắng/thừa. */
+    /** TÃƒÂªn cÃƒÂ´ng ty lÃƒÂ  dÃ¡Â»Â¯ liÃ¡Â»â€¡u bÃ¡ÂºÂ¯t buÃ¡Â»â„¢c Ã¢â‚¬â€ khÃƒÂ´ng cho blank, khÃƒÂ´ng cho lÃ†Â°u bÃ¡ÂºÂ£n sao trÃ¡ÂºÂ¯ng/thÃ¡Â»Â«a. */
     private static String requireCompanyName(String companyName) {
         String normalized = normalize(companyName);
         if (normalized == null) {
@@ -183,13 +189,17 @@ public class BusinessProfile {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    /** Email liên hệ (owner) — trim; rỗng coi như null (hồ sơ cũ chưa backfill). */
+    /** Email liÃƒÂªn hÃ¡Â»â€¡ (owner) Ã¢â‚¬â€ trim; rÃ¡Â»â€”ng coi nhÃ†Â° null (hÃ¡Â»â€œ sÃ†Â¡ cÃ…Â© chÃ†Â°a backfill). */
     private static String normalizeOwnerEmail(String value) {
         return normalize(value);
     }
 
     public UUID getId() {
         return id;
+    }
+
+    public String getCode() {
+        return code;
     }
 
     public String getCompanyName() {
@@ -244,3 +254,5 @@ public class BusinessProfile {
         return version;
     }
 }
+
+

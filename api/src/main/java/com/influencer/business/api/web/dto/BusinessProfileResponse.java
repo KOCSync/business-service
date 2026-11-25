@@ -8,6 +8,7 @@ import com.influencer.business.core.domain.model.BusinessReviewStatus;
 
 public record BusinessProfileResponse(
         UUID id,
+        String code,
         String companyName,
         String taxCode,
         String industry,
@@ -22,6 +23,7 @@ public record BusinessProfileResponse(
     public static BusinessProfileResponse from(BusinessProfile domain) {
         return new BusinessProfileResponse(
                 domain.getId(),
+                domain.getCode(),
                 domain.getCompanyName(),
                 domain.getTaxCode(),
                 domain.getIndustry(),

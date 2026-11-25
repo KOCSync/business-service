@@ -15,6 +15,7 @@ import com.influencer.business.core.domain.event.BusinessProfileApprovedEvent;
 import com.influencer.business.core.domain.event.BusinessProfileRejectedEvent;
 import com.influencer.business.core.domain.model.BusinessAuditEventType;
 import com.influencer.business.core.domain.model.BusinessAuditLog;
+import com.influencer.business.core.domain.model.BusinessCodeGenerator;
 import com.influencer.business.core.domain.model.BusinessProfile;
 import com.influencer.business.core.domain.model.BusinessReviewStatus;
 import com.influencer.business.core.domain.model.UserRole;
@@ -50,6 +51,7 @@ public class BusinessProfileManagementService implements ManageBusinessProfileUs
     public BusinessProfile create(Actor actor, CreateCommand command) {
         assertTaxCodeUnique(command.taxCode(), null);
         BusinessProfile profile = BusinessProfile.create(
+                BusinessCodeGenerator.generate(code -> repository.existsByCode(code)),
                 command.companyName(), command.taxCode(), command.industry(), command.address(),
                 command.ownerUserId(), command.ownerEmail(), clock.instant());
         BusinessProfile saved = repository.save(profile);

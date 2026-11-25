@@ -78,7 +78,7 @@ class BusinessProfileTest {
     @Test
     void restore_keepsGivenId() {
         UUID id = UUID.randomUUID();
-        BusinessProfile profile = BusinessProfile.restore(id, "Biz Co", null, null, null,
+        BusinessProfile profile = BusinessProfile.restore(id, "BSN000001", "Biz Co", null, null, null,
                 BusinessReviewStatus.APPROVED, null, null, null, T1, T1, 0L);
 
         assertThat(profile.getId()).isEqualTo(id);
@@ -90,14 +90,14 @@ class BusinessProfileTest {
         BusinessProfile profile = BusinessProfile.create("Biz Co", null, null, null, T1);
         UUID adminId = UUID.randomUUID();
 
-        profile.reject(adminId, "  Thiếu địa chỉ  ", T2);
+        profile.reject(adminId, "  Thiáº¿u Ä‘á»‹a chá»‰  ", T2);
 
         assertThat(profile.getReviewStatus()).isEqualTo(BusinessReviewStatus.REJECTED);
-        assertThat(profile.getRejectionReason()).isEqualTo("Thiếu địa chỉ");
+        assertThat(profile.getRejectionReason()).isEqualTo("Thiáº¿u Ä‘á»‹a chá»‰");
         assertThat(profile.getReviewedBy()).isEqualTo(adminId);
         assertThat(profile.getReviewedAt()).isEqualTo(T2);
 
-        profile.applyAdminPatch(null, null, null, "Hà Nội", T2.plusSeconds(1));
+        profile.applyAdminPatch(null, null, null, "HÃ  Ná»™i", T2.plusSeconds(1));
         profile.submitForReview(T2.plusSeconds(2));
 
         assertThat(profile.getReviewStatus()).isEqualTo(BusinessReviewStatus.PENDING);
@@ -144,3 +144,4 @@ class BusinessProfileTest {
                 .isInstanceOf(DomainRuleViolationException.class);
     }
 }
+
