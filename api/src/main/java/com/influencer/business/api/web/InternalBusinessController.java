@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -34,6 +35,21 @@ public class InternalBusinessController {
         verifySecret(secret);
         BusinessProfile profile = query.getById(id);
         return new BusinessReviewStatusResponse(profile.getId(), profile.getReviewStatus());
+    }
+
+    /**
+     * Tra c&#x1B0;u business profile theo code (mã h&#x1ED3; s&#x1A1;).
+     * Dùng cho campaign-service và các internal service khác.
+     */
+    @GetMapping("/by-code/{code}")
+    public Map<String, Object> findByCode(@PathVariable String code,
+                                            @RequestHeader(name = "X-Internal-Secret", required = false)
+                                            String secret) {
+        verifySecret(secret);
+        var profile = query.getByCode(code);
+        return Map.of(
+                "id", profile.getId().toString(),
+                "companyName", profile.getCompanyName());
     }
 
     private void verifySecret(String supplied) {

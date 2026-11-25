@@ -12,7 +12,15 @@
                   constraints:
                     nullable: true
         - sql:
-            sql: UPDATE business_profiles SET code = 'BSN' || lpad((row_number() OVER (ORDER BY created_at))::text, 6, '0') WHERE code IS NULL
+            sql: >
+              UPDATE business_profiles
+              SET code = sub.code
+              FROM (
+                SELECT id, 'BSN' || lpad(row_number() OVER (ORDER BY created_at)::text, 6, '0') AS code
+                FROM business_profiles
+                WHERE code IS NULL
+              ) sub
+              WHERE business_profiles.id = sub.id
         - addNotNullConstraint:
             tableName: business_profiles
             columnName: code
