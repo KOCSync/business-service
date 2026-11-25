@@ -16,9 +16,13 @@ public interface BusinessProfileRepositoryPort {
     /** F4: tra theo mã số thuế (null = không tra — DB cho phép nhiều NULL). */
     Optional<BusinessProfile> findByTaxCode(String taxCode);
 
+    Optional<BusinessProfile> findByCode(String code);
+
     List<BusinessProfile> findAll();
 
     boolean existsById(UUID id);
+
+    boolean existsByCode(String code);
 
     void deleteById(UUID id);
 }

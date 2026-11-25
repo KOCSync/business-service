@@ -25,6 +25,12 @@ public class BusinessProfileQueryService implements GetBusinessProfileQuery {
     }
 
     @Override
+    public BusinessProfile getByCode(String code) {
+        return repository.findByCode(code)
+                .orElseThrow(() -> new RuntimeException("Business profile not found for code: " + code));
+    }
+
+    @Override
     public List<BusinessProfile> getAll() {
         return repository.findAll();
     }

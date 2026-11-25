@@ -10,6 +10,8 @@ public interface GetBusinessProfileQuery {
 
     BusinessProfile getById(UUID id);
 
+    BusinessProfile getByCode(String code);
+
     List<BusinessProfile> getAll();
 
     /** Lấy hồ sơ của chính caller theo tenant trong JWT (BR-8.3). */

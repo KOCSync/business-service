@@ -19,7 +19,7 @@ class InternalBusinessControllerTest {
 
     private static final String SECRET = "business-secret-123";
     private final BusinessProfile profile = BusinessProfile.restore(
-            UUID.randomUUID(), "Biz", null, null, null, BusinessReviewStatus.APPROVED,
+            UUID.randomUUID(), "BSN000001", "Biz", null, null, null, BusinessReviewStatus.APPROVED,
             null, null, null, Instant.EPOCH, Instant.EPOCH, 0L);
     private final InternalBusinessController controller = new InternalBusinessController(
             new StubQuery(profile), new BusinessInternalProperties(SECRET));
@@ -48,6 +48,7 @@ class InternalBusinessControllerTest {
 
     private record StubQuery(BusinessProfile profile) implements GetBusinessProfileQuery {
         @Override public BusinessProfile getById(UUID id) { return profile; }
+        @Override public BusinessProfile getByCode(String code) { return profile; }
         @Override public List<BusinessProfile> getAll() { return List.of(profile); }
         @Override public BusinessProfile getMine(Actor actor) { return profile; }
     }

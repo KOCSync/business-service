@@ -80,6 +80,11 @@ public class BusinessProfilePersistenceAdapter implements BusinessProfileReposit
     }
 
     @Override
+    public Optional<BusinessProfile> findByCode(String code) {
+        return repository.findByCode(code).map(BusinessProfilePersistenceAdapter::toDomain);
+    }
+
+    @Override
     public List<BusinessProfile> findAll() {
         return repository.findAll().stream()
                 .map(BusinessProfilePersistenceAdapter::toDomain)
@@ -92,6 +97,11 @@ public class BusinessProfilePersistenceAdapter implements BusinessProfileReposit
     }
 
     @Override
+    public boolean existsByCode(String code) {
+        return repository.existsByCode(code);
+    }
+
+    @Override
     @Transactional
     public void deleteById(UUID id) {
         repository.deleteById(id);
@@ -100,6 +110,7 @@ public class BusinessProfilePersistenceAdapter implements BusinessProfileReposit
     private static BusinessProfileJpaEntity toEntity(BusinessProfile domain) {
         BusinessProfileJpaEntity entity = new BusinessProfileJpaEntity();
         entity.setId(domain.getId());
+        entity.setCode(domain.getCode());
         entity.setCompanyName(domain.getCompanyName());
         entity.setTaxCode(domain.getTaxCode());
         entity.setIndustry(domain.getIndustry());
@@ -119,6 +130,7 @@ public class BusinessProfilePersistenceAdapter implements BusinessProfileReposit
     private static BusinessProfile toDomain(BusinessProfileJpaEntity entity) {
         return BusinessProfile.restore(
                 entity.getId(),
+                entity.getCode(),
                 entity.getCompanyName(),
                 entity.getTaxCode(),
                 entity.getIndustry(),

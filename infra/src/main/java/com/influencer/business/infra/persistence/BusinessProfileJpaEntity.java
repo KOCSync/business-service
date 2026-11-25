@@ -42,6 +42,9 @@ public class BusinessProfileJpaEntity {
     @Column(name = "id", nullable = false)
     private UUID id;
 
+    @Column(name = "code", nullable = false, unique = true)
+    private String code;
+
     @Column(name = "company_name", nullable = false)
     private String companyName;
 
@@ -91,6 +94,14 @@ public class BusinessProfileJpaEntity {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public void setCode(String code) {
+        this.code = code;
     }
 
     public String getCompanyName() {

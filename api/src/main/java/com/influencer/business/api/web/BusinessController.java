@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -51,7 +52,10 @@ public class BusinessController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
-    public List<BusinessProfileResponse> getAll() {
+    public List<BusinessProfileResponse> getAll(@RequestParam(required = false) String code) {
+        if (code != null) {
+            return List.of(getQuery.getByCode(code)).stream().map(BusinessProfileResponse::from).toList();
+        }
         return getQuery.getAll().stream().map(BusinessProfileResponse::from).toList();
     }
 

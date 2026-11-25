@@ -74,7 +74,7 @@ class BusinessProfileManagementServiceTest {
 
     @Test
     void reject_phatSuKienRejectedDuLyDo() {
-        BusinessProfile profile = repository.save(BusinessProfile.create("Biz", null, null, null,
+        BusinessProfile profile = repository.save(BusinessProfile.create("BSN000001", "Biz", null, null, null,
                 UUID.randomUUID(), "owner@mocskin.vn", NOW));
         Actor admin = new Actor(UUID.randomUUID(), UserRole.ADMIN, null);
 
@@ -411,6 +411,16 @@ class BusinessProfileManagementServiceTest {
         }
 
         @Override
+        public Optional<BusinessProfile> findByCode(String code) {
+            if (code == null) {
+                return Optional.empty();
+            }
+            return store.values().stream()
+                    .filter(profile -> Objects.equals(profile.getCode(), code))
+                    .findFirst();
+        }
+
+        @Override
         public List<BusinessProfile> findAll() {
             return new ArrayList<>(store.values());
         }
@@ -418,6 +428,11 @@ class BusinessProfileManagementServiceTest {
         @Override
         public boolean existsById(UUID id) {
             return store.containsKey(id);
+        }
+
+        @Override
+        public boolean existsByCode(String code) {
+            return store.values().stream().anyMatch(p -> Objects.equals(p.getCode(), code));
         }
 
         @Override
@@ -452,3 +467,4 @@ class BusinessProfileManagementServiceTest {
         @Override public void publish(Object event) { events.add(event); }
     }
 }
+

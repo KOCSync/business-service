@@ -1,0 +1,27 @@
+﻿databaseChangeLog:
+  - changeSet:
+      id: 012-add-code-to-business_profiles
+      author: business-service
+      changes:
+        - addColumn:
+            tableName: business_profiles
+            columns:
+              - column:
+                  name: code
+                  type: varchar(9)
+                  constraints:
+                    nullable: true
+        - sql:
+            sql: UPDATE business_profiles SET code = 'BSN' || lpad((row_number() OVER (ORDER BY created_at))::text, 6, '0') WHERE code IS NULL
+        - addNotNullConstraint:
+            tableName: business_profiles
+            columnName: code
+            columnDataType: varchar(9)
+        - addUniqueConstraint:
+            tableName: business_profiles
+            columnName: code
+            constraintName: uk_business_profiles_code
+      rollback:
+        - dropColumn:
+            tableName: business_profiles
+            columnName: code
