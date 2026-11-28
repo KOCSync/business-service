@@ -52,6 +52,14 @@ public class InternalBusinessController {
                 "companyName", profile.getCompanyName());
     }
 
+    @GetMapping("/{id}/code")
+    public Map<String, String> getCode(
+            @PathVariable UUID id,
+            @RequestHeader(name = "X-Internal-Secret", required = false) String secret) {
+        verifySecret(secret);
+        return Map.of("code", query.getById(id).getCode());
+    }
+
     private void verifySecret(String supplied) {
         byte[] actual = supplied == null
                 ? new byte[0]
