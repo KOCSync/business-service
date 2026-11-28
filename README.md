@@ -78,6 +78,8 @@ mới được phép mời KOC quảng bá**.
 | GET | `` | BUSINESS, ADMIN — danh sách (không kèm byte file) |
 | GET | `/approved` | BUSINESS, ADMIN — `true/false` (gate trước invite) |
 | PUT | `/{id}/review` | ADMIN — duyệt `APPROVED` / `REJECTED` |
+| POST | `/from-upload` | BUSINESS — nộp giấy bằng `fileId` đã upload qua upload-service |
+| PUT | `/{id}/file` | BUSINESS — thay file giấy chưa duyệt / bị từ chối (về lại `PENDING`) |
 
 ```json
 POST /api/v1/businesses/certificates   (multipart/form-data)
@@ -95,7 +97,22 @@ PUT /api/v1/businesses/certificates/{id}/review
 | `400` | thiếu `name`/`file`, file > 5MB, status review không hợp lệ |
 | `403` | chưa tạo hồ sơ doanh nghiệp / không phải ADMIN gọi review |
 | `404` | không tìm thấy giấy chứng nhận |
-| `422` | giấy đã được duyệt trước đó (chỉ duyệt 1 lần) |
+| `422` | giấy đã được duyệt trước đó (chỉ duyệt 1 lần) / thay file giấy đã duyệt / file chưa upload xong |
+| `409` | giấy vừa bị thay file hoặc được duyệt song song — tải lại rồi thử lại |
+| `502` | upload-service lỗi hoặc chưa cấu hình |
+
+#### Nộp / thay file qua upload-service (Cloudinary)
+
+```
+FE: POST /upload/api/v1/uploads {purpose: BUSINESS_CERTIFICATE, filename, size} → upload thẳng Cloudinary → complete
+POST /api/v1/businesses/certificates/from-upload  { "name": "Giấy ATTP", "fileId": "..." }   → 201
+PUT  /api/v1/businesses/certificates/{id}/file    { "fileId": "<file mới>" }                  → 200, status PENDING
+```
+
+Thay file: business attach file mới (sync), ghi đè `file_id` + ghi outbox `business_file_replaced_outbox`
+trong cùng transaction → publisher gửi Kafka `upload.file-replaced` (key = id giấy) → upload-service xoá file cũ
+trên Cloudinary. Giấy cũ lưu trên object storage (`file_path`) thì business xoá trực tiếp, không có event.
+Env: `UPLOAD_BASE_URL`, `UPLOAD_INTERNAL_SECRET`.
 
 > Trạng thái: `PENDING → APPROVED | REJECTED` — file lưu byte[]
 > trong bảng `business_certificates` (changelog 006).

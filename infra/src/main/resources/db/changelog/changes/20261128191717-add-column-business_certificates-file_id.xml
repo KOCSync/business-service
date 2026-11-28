@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261128191717-add-column-business_certificates-file_id" author="PhamPhucThien">
+        <preConditions onFail="MARK_RAN">
+            <not><columnExists tableName="business_certificates" columnName="file_id"/></not>
+        </preConditions>
+        <comment>Giấy chứng nhận nộp qua upload-service: file_id thay cho file_path (giấy cũ giữ file_path).</comment>
+
+        <sql>
+            ALTER TABLE business_certificates ADD COLUMN file_id uuid;
+            CREATE INDEX idx_business_certificates_file_id ON business_certificates (file_id);
+        </sql>
+
+        <rollback>
+            <sql>ALTER TABLE business_certificates DROP COLUMN file_id;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

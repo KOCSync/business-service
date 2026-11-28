@@ -1,12 +1,15 @@
 package com.influencer.business.api.web;
 
 import com.influencer.business.api.security.TokenClaims;
+import com.influencer.business.api.web.dto.CertificateFromUploadRequest;
 import com.influencer.business.api.web.dto.CertificateResponse;
+import com.influencer.business.api.web.dto.ReplaceCertificateFileRequest;
 import com.influencer.business.api.web.dto.ReviewCertificateRequest;
 import com.influencer.business.core.application.port.in.Actor;
 import com.influencer.business.core.application.port.in.ManageCertificateUseCase;
 import com.influencer.business.core.application.port.in.ReviewCertificateUseCase;
 import com.influencer.business.core.application.port.out.FileStoragePort;
+import com.influencer.business.core.application.port.out.UploadFilePort;
 import com.influencer.business.core.domain.model.BusinessCertificate;
 import com.influencer.business.core.domain.model.UserRole;
 import jakarta.validation.Valid;
@@ -54,16 +57,43 @@ public class CertificateController {
     private final ManageCertificateUseCase manageUseCase;
     private final ReviewCertificateUseCase reviewUseCase;
     private final FileStoragePort fileStorage;
+    private final UploadFilePort uploadFiles;
     private final Clock clock;
 
     public CertificateController(ManageCertificateUseCase manageUseCase,
                                  ReviewCertificateUseCase reviewUseCase,
                                  FileStoragePort fileStorage,
+                                 UploadFilePort uploadFiles,
                                  Clock clock) {
         this.manageUseCase = manageUseCase;
         this.reviewUseCase = reviewUseCase;
         this.fileStorage = fileStorage;
+        this.uploadFiles = uploadFiles;
         this.clock = clock;
+    }
+
+    /** Nộp giấy bằng file đã upload thẳng lên Cloudinary qua upload-service (sign → upload → complete). */
+    @PostMapping("/from-upload")
+    @PreAuthorize("hasAnyRole('BUSINESS', 'ADMIN')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CertificateResponse submitFromUpload(@Valid @RequestBody CertificateFromUploadRequest request,
+                                                @AuthenticationPrincipal Jwt jwt) {
+        BusinessCertificate cert = manageUseCase.submitFromUpload(toActor(jwt),
+                new ManageCertificateUseCase.FromUploadCommand(request.name(), request.fileId()));
+        return CertificateResponse.from(cert, fileUrl(cert));
+    }
+
+    /**
+     * Thay file giấy (chưa duyệt / bị từ chối) bằng file mới trên upload-service → giấy quay về PENDING.
+     * File cũ bị xoá (Cloudinary qua event upload.file-replaced).
+     */
+    @PutMapping("/{id}/file")
+    @PreAuthorize("hasAnyRole('BUSINESS', 'ADMIN')")
+    public CertificateResponse replaceFile(@PathVariable UUID id,
+                                           @Valid @RequestBody ReplaceCertificateFileRequest request,
+                                           @AuthenticationPrincipal Jwt jwt) {
+        BusinessCertificate cert = manageUseCase.replaceFile(toActor(jwt), id, request.fileId());
+        return CertificateResponse.from(cert, fileUrl(cert));
     }
 
     @PostMapping
@@ -147,6 +177,13 @@ public class CertificateController {
      * cũ chưa có object key (tránh 500 khi list).
      */
     private String fileUrl(BusinessCertificate certificate) {
+        if (certificate.getFileId() != null) {
+            try {
+                return uploadFiles.signedUrl(certificate.getFileId(), SIGNED_URL_TTL);
+            } catch (RuntimeException e) {
+                return null;   // upload-service lỗi: vẫn trả danh sách, chỉ thiếu link
+            }
+        }
         String path = certificate.getFilePath();
         return path == null || path.isBlank() ? null : fileStorage.getSignedUrl(path, SIGNED_URL_TTL);
     }
