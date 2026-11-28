@@ -5,6 +5,9 @@ import com.influencer.business.core.application.port.in.ManageCertificateUseCase
 import com.influencer.business.core.application.port.out.BusinessAuditLogPort;
 import com.influencer.business.core.application.port.out.CertificateRepositoryPort;
 import com.influencer.business.core.application.port.out.FileStoragePort;
+import com.influencer.business.core.application.port.out.UploadFilePort;
+import com.influencer.business.core.domain.event.FileReplacedEvent;
+import com.influencer.business.core.domain.exception.CertificateNotFoundException;
 import com.influencer.business.core.domain.exception.OperationNotPermittedException;
 import com.influencer.business.core.domain.model.BusinessAuditEventType;
 import com.influencer.business.core.domain.model.BusinessAuditLog;
@@ -35,13 +38,17 @@ public class CertificateService implements ManageCertificateUseCase {
     private final FileStoragePort fileStorage;
     private final BusinessAuditLogPort auditLog;
     private final Clock clock;
+    private final UploadFilePort uploadFiles;
+    private static final System.Logger log = System.getLogger(CertificateService.class.getName());
 
     public CertificateService(CertificateRepositoryPort certificateRepository,
                               FileStoragePort fileStorage,
                               BusinessAuditLogPort auditLog,
-                              Clock clock) {
+                              Clock clock,
+                              UploadFilePort uploadFiles) {
         this.certificateRepository = Objects.requireNonNull(certificateRepository, "certificateRepository");
         this.fileStorage = Objects.requireNonNull(fileStorage, "fileStorage");
+        this.uploadFiles = Objects.requireNonNull(uploadFiles, "uploadFiles");
         this.auditLog = Objects.requireNonNull(auditLog, "auditLog");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -80,6 +87,88 @@ public class CertificateService implements ManageCertificateUseCase {
                 BusinessAuditLog.json("name", saved.getName(), "fileType", saved.getFileType()),
                 clock.instant()));
         return saved;
+    }
+
+    @Override
+    public BusinessCertificate submitFromUpload(Actor actor, FromUploadCommand command) {
+        requireProfile(actor);
+        if (command == null || command.name() == null || command.name().isBlank()) {
+            throw new IllegalArgumentException("name is required");
+        }
+        if (command.fileId() == null) {
+            throw new IllegalArgumentException("fileId is required");
+        }
+        UUID certId = UUID.randomUUID();
+        UploadFilePort.AttachedFile file = uploadFiles.attachCertificate(command.fileId(), actor.userId(), certId);
+        BusinessCertificate saved;
+        try {
+            saved = certificateRepository.save(BusinessCertificate.createFromUpload(
+                    certId, actor.businessProfileId(), command.name().trim(), file.contentType(),
+                    file.fileId(), file.bytes(), clock.instant()));
+        } catch (RuntimeException e) {
+            deleteQuietly(file.fileId());   // file đã gắn vào giấy không tồn tại → xoá cho khỏi mồ côi
+            throw e;
+        }
+        auditLog.append(BusinessAuditLog.append(actor.businessProfileId(),
+                BusinessAuditLog.ENTITY_CERTIFICATE, saved.getId(),
+                BusinessAuditEventType.CERTIFICATE_UPLOADED, null, BusinessCertificate.STATUS_PENDING,
+                actor.userId(),
+                BusinessAuditLog.json("name", saved.getName(), "fileType", saved.getFileType()),
+                clock.instant()));
+        return saved;
+    }
+
+    @Override
+    public BusinessCertificate replaceFile(Actor actor, UUID certificateId, UUID newFileId) {
+        requireProfile(actor);
+        if (certificateId == null || newFileId == null) {
+            throw new IllegalArgumentException("certificateId, fileId is required");
+        }
+        BusinessCertificate cert = certificateRepository.findById(certificateId)
+                .filter(c -> c.getBusinessProfileId().equals(actor.businessProfileId()))
+                .orElseThrow(() -> new CertificateNotFoundException("Không tìm thấy giấy chứng nhận"));
+        UUID oldFileId = cert.getFileId();
+        String oldFilePath = cert.getFilePath();
+        String oldStatus = cert.getStatus();
+        if (newFileId.equals(oldFileId)) {
+            return cert;   // gọi lại cùng file
+        }
+        cert.requireFileReplaceable();   // kiểm trước khi attach file mới
+
+        UploadFilePort.AttachedFile file = uploadFiles.attachCertificate(newFileId, actor.userId(), certificateId);
+        cert.replaceFile(file.fileId(), file.contentType(), file.bytes());
+        FileReplacedEvent event = oldFileId == null ? null : new FileReplacedEvent(UUID.randomUUID(), oldFileId,
+                file.fileId(), UploadFilePort.ENTITY_CERTIFICATE, certificateId, actor.userId(), clock.instant());
+        BusinessCertificate saved;
+        try {
+            saved = certificateRepository.saveFileReplacement(cert, oldFileId, oldFilePath, event);
+        } catch (RuntimeException e) {
+            deleteQuietly(file.fileId());
+            throw e;
+        }
+        if (oldFilePath != null) {
+            try {
+                fileStorage.delete(oldFilePath);   // giấy cũ trên object storage: không qua upload-service
+            } catch (RuntimeException e) {
+                log.log(System.Logger.Level.WARNING, "Chưa xoá được file cũ " + oldFilePath + ": " + e.getMessage());
+            }
+        }
+        auditLog.append(BusinessAuditLog.append(actor.businessProfileId(),
+                BusinessAuditLog.ENTITY_CERTIFICATE, saved.getId(),
+                BusinessAuditEventType.CERTIFICATE_FILE_REPLACED, oldStatus, saved.getStatus(),
+                actor.userId(),
+                BusinessAuditLog.json("fileType", saved.getFileType()),
+                clock.instant()));
+        return saved;
+    }
+
+    private void deleteQuietly(UUID fileId) {
+        try {
+            uploadFiles.delete(fileId);
+        } catch (RuntimeException e) {
+            log.log(System.Logger.Level.WARNING, "Chưa xoá được file " + fileId + " trên upload-service: "
+                    + e.getMessage());
+        }
     }
 
     @Override

@@ -66,8 +66,13 @@ public class CertificateJpaEntity {
     @Column(name = "file_type", nullable = false, length = 100)
     private String fileType;
 
-    @Column(name = "file_path", nullable = false, length = 500)
+    /** Giấy cũ trên object storage; null với giấy nộp qua upload-service. */
+    @Column(name = "file_path", length = 500)
     private String filePath;
+
+    /** File trên upload-service; null với giấy cũ. */
+    @Column(name = "file_id")
+    private UUID fileId;
 
     @Column(name = "file_size")
     private Long fileSize;
@@ -94,6 +99,7 @@ public class CertificateJpaEntity {
         entity.name = domain.getName();
         entity.fileType = domain.getFileType();
         entity.filePath = domain.getFilePath();
+        entity.fileId = domain.getFileId();
         entity.fileSize = domain.getFileSize();
         entity.status = domain.getStatus();
         entity.submittedAt = toLocal(domain.getSubmittedAt());
@@ -103,7 +109,7 @@ public class CertificateJpaEntity {
     }
 
     public BusinessCertificate toDomain() {
-        return BusinessCertificate.restore(id, businessProfileId, name, fileType, filePath,
+        return BusinessCertificate.restore(id, businessProfileId, name, fileType, filePath, fileId,
                 fileSize == null ? 0 : fileSize, status,
                 toInstant(submittedAt), toInstant(reviewedAt), reviewNotes);
     }
@@ -134,6 +140,10 @@ public class CertificateJpaEntity {
 
     public String getFilePath() {
         return filePath;
+    }
+
+    public UUID getFileId() {
+        return fileId;
     }
 
     public Long getFileSize() {

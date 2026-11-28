@@ -13,6 +13,9 @@ import java.util.UUID;
  * <p>Trạng thái: PENDING → APPROVED / REJECTED (ADMIN duyệt — chỉ duyệt được
  * 1 lần). File lưu trên object storage MinIO/S3 (SEC-8/BR-8.4) — DB chỉ giữ
  * metadata + object key (filePath), KHÔNG lưu byte[].</p>
+ *
+ * <p>Giấy mới nộp qua upload-service (Cloudinary): {@code fileId} thay cho {@code filePath}.
+ * Bản ghi cũ vẫn có filePath. Đúng một trong hai khác null.</p>
  */
 public class BusinessCertificate {
 
@@ -23,22 +26,27 @@ public class BusinessCertificate {
     private final UUID id;
     private final UUID businessProfileId;
     private final String name;
-    private final String fileType;
-    private final String filePath;
-    private final long fileSize;
+    private String fileType;
+    private String filePath;
+    private UUID fileId;
+    private long fileSize;
     private String status;
     private final Instant submittedAt;
     private Instant reviewedAt;
     private String reviewNotes;
 
     private BusinessCertificate(UUID id, UUID businessProfileId, String name, String fileType,
-                                String filePath, long fileSize, String status, Instant submittedAt,
-                                Instant reviewedAt, String reviewNotes) {
+                                String filePath, UUID fileId, long fileSize, String status,
+                                Instant submittedAt, Instant reviewedAt, String reviewNotes) {
         this.id = Objects.requireNonNull(id, "id");
         this.businessProfileId = Objects.requireNonNull(businessProfileId, "businessProfileId");
         this.name = Objects.requireNonNull(name, "name");
         this.fileType = Objects.requireNonNull(fileType, "fileType");
-        this.filePath = Objects.requireNonNull(filePath, "filePath");
+        if (filePath == null && fileId == null) {
+            throw new IllegalArgumentException("filePath hoặc fileId bắt buộc");
+        }
+        this.filePath = filePath;
+        this.fileId = fileId;
         this.fileSize = fileSize;
         this.status = Objects.requireNonNull(status, "status");
         this.submittedAt = Objects.requireNonNull(submittedAt, "submittedAt");
@@ -52,16 +60,44 @@ public class BusinessCertificate {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(now, "now");
         return new BusinessCertificate(id, businessProfileId, name, fileType,
-                filePath, fileSize, STATUS_PENDING, now, null, null);
+                Objects.requireNonNull(filePath, "filePath"), null, fileSize, STATUS_PENDING, now, null, null);
+    }
+
+    /** Giấy nộp qua upload-service: file đã attach vào {@code id} trước khi tạo bản ghi. */
+    public static BusinessCertificate createFromUpload(UUID id, UUID businessProfileId, String name,
+                                                       String fileType, UUID fileId, long fileSize,
+                                                       Instant now) {
+        Objects.requireNonNull(now, "now");
+        return new BusinessCertificate(id, businessProfileId, name, fileType,
+                null, Objects.requireNonNull(fileId, "fileId"), fileSize, STATUS_PENDING, now, null, null);
     }
 
     /** Dựng lại từ DB (PersistenceAdapter). */
     public static BusinessCertificate restore(UUID id, UUID businessProfileId, String name,
-                                              String fileType, String filePath, long fileSize,
-                                              String status, Instant submittedAt, Instant reviewedAt,
-                                              String reviewNotes) {
-        return new BusinessCertificate(id, businessProfileId, name, fileType, filePath, fileSize,
-                status, submittedAt, reviewedAt, reviewNotes);
+                                              String fileType, String filePath, UUID fileId,
+                                              long fileSize, String status, Instant submittedAt,
+                                              Instant reviewedAt, String reviewNotes) {
+        return new BusinessCertificate(id, businessProfileId, name, fileType, filePath, fileId,
+                fileSize, status, submittedAt, reviewedAt, reviewNotes);
+    }
+
+    /**
+     * Thay file (file mới đã attach vào giấy này). Giấy đã APPROVED thì không thay được: ADMIN đã duyệt
+     * đúng file đó. Giấy PENDING / REJECTED quay về PENDING để duyệt lại file mới.
+     */
+    public void replaceFile(UUID newFileId, String newFileType, long newFileSize) {
+        Objects.requireNonNull(newFileId, "newFileId");
+        requireFileReplaceable();
+        if (newFileId.equals(fileId)) {
+            throw new IllegalArgumentException("File mới trùng file hiện tại");
+        }
+        this.fileId = newFileId;
+        this.filePath = null;
+        this.fileType = Objects.requireNonNull(newFileType, "newFileType");
+        this.fileSize = newFileSize;
+        this.status = STATUS_PENDING;
+        this.reviewedAt = null;
+        this.reviewNotes = null;
     }
 
     /** ADMIN duyệt — chỉ được 1 lần (PENDING → APPROVED/REJECTED). */
@@ -76,6 +112,13 @@ public class BusinessCertificate {
         this.status = newStatus;
         this.reviewedAt = now;
         this.reviewNotes = notes;
+    }
+
+    public void requireFileReplaceable() {
+        if (isApproved()) {
+            throw new DomainRuleViolationException(
+                    "Giấy chứng nhận đã được duyệt, không thay file được — tải lên giấy mới");
+        }
     }
 
     public boolean isApproved() {
@@ -100,6 +143,11 @@ public class BusinessCertificate {
 
     public String getFilePath() {
         return filePath;
+    }
+
+    /** File trên upload-service; null với giấy cũ lưu trên object storage (filePath). */
+    public UUID getFileId() {
+        return fileId;
     }
 
     public long getFileSize() {

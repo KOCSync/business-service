@@ -61,8 +61,9 @@ public class UseCaseConfig {
     ManageCertificateUseCase certificateService(CertificateRepositoryPort certificateRepository,
                                                 FileStoragePort fileStorage,
                                                 BusinessAuditLogPort auditLog,
-                                                Clock clock) {
-        return new CertificateService(certificateRepository, fileStorage, auditLog, clock);
+                                                Clock clock,
+                                                com.influencer.business.core.application.port.out.UploadFilePort uploadFiles) {
+        return new CertificateService(certificateRepository, fileStorage, auditLog, clock, uploadFiles);
     }
 
     @Bean

@@ -11,6 +11,7 @@ public enum BusinessAuditEventType {
 
     CERTIFICATE_UPLOADED,
     CERTIFICATE_REVIEWED,
+    CERTIFICATE_FILE_REPLACED,
 
     ERROR
 }

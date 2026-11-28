@@ -64,6 +64,14 @@ app:
   # Secret CUA business-service, dung de bao ve /api/v1/internal/**.
   internal:
     secret: ${BUSINESS_INTERNAL_SECRET:}
+  # upload-service: giấy chứng nhận nộp / thay file qua Cloudinary (API nội bộ). Thiếu secret → API đó trả 502.
+  upload:
+    base-url: ${UPLOAD_BASE_URL:http://localhost:8091}
+    # Secret CỦA upload-service (env UPLOAD_INTERNAL_SECRET, script tạo secret tự đồng bộ vào business-secrets)
+    internal-secret: ${UPLOAD_INTERNAL_SECRET:}
+  # Outbox upload.file-replaced: thay file giấy → upload-service xoá file cũ
+  file-replaced-outbox:
+    publish-delay-ms: ${FILE_REPLACED_OUTBOX_PUBLISH_DELAY_MS:2000}
   identity:
     base-url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
     # F2: default rong (KHONG con "changeme-...") + guard trong record:

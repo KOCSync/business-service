@@ -61,6 +61,8 @@ class BusinessProfileManagementServiceTest {
                     @Override public boolean existsApprovedByBusinessProfileId(UUID id) {
                         return allCertificatesApproved || approvedCertificateOf.contains(id);
                     }
+                    @Override public BusinessCertificate saveFileReplacement(BusinessCertificate c, UUID f,
+                            String p, com.influencer.business.core.domain.event.FileReplacedEvent e) { return c; }
                 });
     }
 
