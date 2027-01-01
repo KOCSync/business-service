@@ -1,5 +1,6 @@
 package com.influencer.business.api.web.dto;
 
+import com.influencer.business.api.web.validation.TaxCode;
 import com.influencer.business.core.application.port.in.ManageBusinessProfileUseCase.CreateCommand;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -11,7 +12,7 @@ public record CreateBusinessProfileRequest(
         @Size(max = 200, message = "Tên công ty tối đa 200 ký tự")
         String companyName,
 
-        @Size(max = 50, message = "Mã số thuế tối đa 50 ký tự")
+        @TaxCode
         String taxCode,
 
         @Size(max = 100, message = "Ngành hàng tối đa 100 ký tự")

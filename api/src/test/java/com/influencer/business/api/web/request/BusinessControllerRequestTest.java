@@ -9,7 +9,6 @@ import com.influencer.business.core.domain.exception.OperationNotPermittedExcept
 import com.influencer.business.core.domain.exception.ReviewStateConflictException;
 import com.influencer.business.core.domain.exception.TaxCodeAlreadyUsedException;
 import com.influencer.business.core.domain.model.UserRole;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,6 +41,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BusinessControllerRequestTest extends RequestTestBase {
 
     private static final String BASE = "/api/v1/businesses";
+
+    private static final String TAX_CODE_MSG = "Mã số thuế không hợp lệ: phải gồm 10 chữ số, hoặc 10 chữ số kèm "
+            + "mã chi nhánh 3 chữ số (ví dụ 0101234567 hoặc 0101234567-001)";
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder b, String body) {
         return b.contentType(MediaType.APPLICATION_JSON).content(body);
@@ -165,15 +167,12 @@ class BusinessControllerRequestTest extends RequestTestBase {
         }
 
         @Test
-        void taxCode_50chars_ok_51chars_400() throws Exception {
-            when(manageProfile.create(any(), any())).thenReturn(profile());
-            mvc.perform(json(post(BASE), "{\"companyName\":\"A\",\"taxCode\":\"" + repeat('1', 50) + "\"}")
-                            .with(business()))
-                    .andExpect(status().isCreated());
+        void taxCode_tooLong_400_formatMessage() throws Exception {
             mvc.perform(json(post(BASE), "{\"companyName\":\"A\",\"taxCode\":\"" + repeat('1', 51) + "\"}")
                             .with(business()))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.errors.taxCode").exists());
+                    .andExpect(jsonPath("$.errors.taxCode").value(TAX_CODE_MSG));
+            verifyNoInteractions(manageProfile);
         }
 
         @Test
@@ -250,32 +249,83 @@ class BusinessControllerRequestTest extends RequestTestBase {
         @Test
         void numberIntoStringField_coercedByJackson_201() throws Exception {
             when(manageProfile.create(any(), any())).thenReturn(profile());
-            mvc.perform(json(post(BASE), "{\"companyName\":12345,\"taxCode\":101234567}").with(business()))
+            mvc.perform(json(post(BASE), "{\"companyName\":12345,\"taxCode\":1012345678}").with(business()))
                     .andExpect(status().isCreated());
             ArgumentCaptor<CreateCommand> cmd = ArgumentCaptor.forClass(CreateCommand.class);
             verify(manageProfile).create(any(), cmd.capture());
-            assertThat(cmd.getValue().taxCode()).isEqualTo("101234567");
+            assertThat(cmd.getValue().taxCode()).isEqualTo("1012345678");
         }
 
-        @Disabled("BUG: taxCode (MST) chỉ giới hạn 50 ký tự, không kiểm định dạng 10 hoặc 10-3 chữ số "
-                + "— 'abc', '12', '0101234567-99' vẫn được nhận (CreateBusinessProfileRequest.java:14-15, UpdateBusinessProfileRequest cũng vậy)")
+        /** MST sai định dạng: phải 10 số hoặc 10 số + "-" + 3 số chi nhánh (sau khi trim). */
         @ParameterizedTest
-        @ValueSource(strings = {"abc", "12", "01012345678", "0101234567-99", "0101 234 567", "MST0101234567"})
-        void taxCodeWrongFormat_shouldBe400(String taxCode) throws Exception {
+        @ValueSource(strings = {
+                "abc", "12",
+                "010123456",          // 9 số
+                "01012345678",        // 11 số
+                "010123456a",         // có chữ
+                "MST0101234567",      // tiền tố chữ
+                "0101234567-01",      // chi nhánh 2 số
+                "0101234567-0001",    // chi nhánh 4 số
+                "0101234567-",        // thiếu chi nhánh
+                "0101234567-abc",     // chi nhánh có chữ
+                "0101234567001",      // 13 số không gạch
+                "0101234567 001",     // cách thay cho gạch
+                "0101234567_001",     // sai ký tự nối
+                "-0101234567",
+                "0101 234 567",       // khoảng trắng giữa
+                "0101234567-001-002",
+                "０１０１２３４５６７"  // chữ số full-width (Unicode)
+        })
+        void taxCodeWrongFormat_400(String taxCode) throws Exception {
             mvc.perform(json(post(BASE), "{\"companyName\":\"A\",\"taxCode\":\"" + taxCode + "\"}")
                             .with(business()))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.errors.taxCode").exists());
+                    .andExpect(jsonPath("$.errors.taxCode").value(TAX_CODE_MSG));
+            verifyNoInteractions(manageProfile);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0101234567", "0101234567-001", "0000000000", "9999999999-999"})
+        void taxCodeValidFormats_201(String taxCode) throws Exception {
+            when(manageProfile.create(any(), any())).thenReturn(profile());
+            mvc.perform(json(post(BASE), "{\"companyName\":\"A\",\"taxCode\":\"" + taxCode + "\"}")
+                            .with(business()))
+                    .andExpect(status().isCreated());
+            ArgumentCaptor<CreateCommand> cmd = ArgumentCaptor.forClass(CreateCommand.class);
+            verify(manageProfile).create(any(), cmd.capture());
+            assertThat(cmd.getValue().taxCode()).isEqualTo(taxCode);
+        }
+
+        /** Trim trước khi kiểm: khoảng trắng/tab đầu cuối vẫn hợp lệ (domain tự trim khi lưu). */
+        @ParameterizedTest
+        @ValueSource(strings = {"  0101234567  ", "\\t0101234567-001\\n", " 0101234567-001"})
+        void taxCodeSurroundingWhitespace_trimmed_201(String taxCode) throws Exception {
+            when(manageProfile.create(any(), any())).thenReturn(profile());
+            mvc.perform(json(post(BASE), "{\"companyName\":\"A\",\"taxCode\":\"" + taxCode + "\"}")
+                            .with(business()))
+                    .andExpect(status().isCreated());
+        }
+
+        /** MST không bắt buộc: không gửi, null, rỗng hoặc toàn khoảng trắng đều được nhận (= không có MST). */
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "{\"companyName\":\"A\"}",
+                "{\"companyName\":\"A\",\"taxCode\":null}",
+                "{\"companyName\":\"A\",\"taxCode\":\"\"}",
+                "{\"companyName\":\"A\",\"taxCode\":\"   \"}"
+        })
+        void taxCodeAbsentOrBlank_201(String body) throws Exception {
+            when(manageProfile.create(any(), any())).thenReturn(profile());
+            mvc.perform(json(post(BASE), body).with(business())).andExpect(status().isCreated());
         }
 
         @Test
-        void taxCodeValidFormats_accepted() throws Exception {
-            when(manageProfile.create(any(), any())).thenReturn(profile());
-            for (String taxCode : List.of("0101234567", "0101234567-001")) {
-                mvc.perform(json(post(BASE), "{\"companyName\":\"A\",\"taxCode\":\"" + taxCode + "\"}")
-                                .with(business()))
-                        .andExpect(status().isCreated());
-            }
+        void taxCodeWrongFormat_andOtherErrors_allReported() throws Exception {
+            mvc.perform(json(post(BASE), "{\"companyName\":\"\",\"taxCode\":\"0101234567-01\"}")
+                            .with(business()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.companyName").exists())
+                    .andExpect(jsonPath("$.errors.taxCode").value(TAX_CODE_MSG));
         }
     }
 
@@ -406,6 +456,34 @@ class BusinessControllerRequestTest extends RequestTestBase {
                     .andExpect(status().isConflict());
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {"010123456", "01012345678", "010123456a", "0101234567-01", "0101 234 567"})
+        void updateMine_taxCodeWrongFormat_400(String taxCode) throws Exception {
+            mvc.perform(json(put(BASE + "/mine"), "{\"taxCode\":\"" + taxCode + "\"}").with(business()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.taxCode").value(TAX_CODE_MSG));
+            verifyNoInteractions(manageProfile);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0101234567", "0101234567-001", " 0101234567-001 "})
+        void updateMine_taxCodeValid_200(String taxCode) throws Exception {
+            when(manageProfile.updateMine(any(), any())).thenReturn(profile());
+            mvc.perform(json(put(BASE + "/mine"), "{\"taxCode\":\"" + taxCode + "\"}").with(business()))
+                    .andExpect(status().isOk());
+        }
+
+        /** Patch không gửi taxCode thì không kiểm MST. */
+        @Test
+        void updateMine_withoutTaxCode_notValidated_200() throws Exception {
+            when(manageProfile.updateMine(any(), any())).thenReturn(profile());
+            mvc.perform(json(put(BASE + "/mine"), "{\"companyName\":\"B\",\"taxCode\":null}").with(business()))
+                    .andExpect(status().isOk());
+            ArgumentCaptor<UpdateCommand> cmd = ArgumentCaptor.forClass(UpdateCommand.class);
+            verify(manageProfile).updateMine(any(), cmd.capture());
+            assertThat(cmd.getValue().taxCode()).isNull();
+        }
+
         @Test
         void updateMine_duplicateTaxCode_409() throws Exception {
             when(manageProfile.updateMine(any(), any())).thenThrow(new TaxCodeAlreadyUsedException("0101234567"));
@@ -499,6 +577,22 @@ class BusinessControllerRequestTest extends RequestTestBase {
             mvc.perform(json(put(BASE + "/" + PROFILE_ID), "{\"taxCode\":\"" + repeat('9', 51) + "\"}")
                             .with(admin()))
                     .andExpect(status().isBadRequest());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"999999999", "0101234567-01", "0101234567x"})
+        void updateById_taxCodeWrongFormat_400(String taxCode) throws Exception {
+            mvc.perform(json(put(BASE + "/" + PROFILE_ID), "{\"taxCode\":\"" + taxCode + "\"}").with(admin()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.taxCode").value(TAX_CODE_MSG));
+            verifyNoInteractions(manageProfile);
+        }
+
+        @Test
+        void updateById_taxCodeBranch_200() throws Exception {
+            when(manageProfile.update(any(), any(), any())).thenReturn(profile());
+            mvc.perform(json(put(BASE + "/" + PROFILE_ID), "{\"taxCode\":\"0101234567-001\"}").with(admin()))
+                    .andExpect(status().isOk());
         }
 
         @Test
