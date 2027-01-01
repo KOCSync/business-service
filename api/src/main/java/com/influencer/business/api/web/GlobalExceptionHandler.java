@@ -9,7 +9,22 @@ import com.influencer.business.core.domain.exception.OperationNotPermittedExcept
 import com.influencer.business.core.domain.exception.ReviewStateConflictException;
 import com.influencer.business.core.domain.exception.TaxCodeAlreadyUsedException;
 import com.influencer.business.core.domain.exception.UpstreamServiceException;
+import com.influencer.business.api.security.InvalidTokenSubjectException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.http.ProblemDetail;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -65,6 +80,58 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     ProblemDetail handleAccessDenied(AccessDeniedException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Không có quyền truy cập");
+    }
+
+    /** JWT thiếu/sai {@code sub} — không xác định được người gọi → 401. */
+    @ExceptionHandler(InvalidTokenSubjectException.class)
+    ProblemDetail handleInvalidSubject(InvalidTokenSubjectException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ProblemDetail handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.METHOD_NOT_ALLOWED, "Method không được hỗ trợ");
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ProblemDetail handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Content-Type không được hỗ trợ");
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    ProblemDetail handleNotFound(Exception e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Không tìm thấy đường dẫn");
+    }
+
+    /** File vượt giới hạn servlet (6MB) — cùng thông điệp với guard 5MB của CertificateService. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ProblemDetail handleMaxUpload(MaxUploadSizeExceededException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "File tối đa 5MB");
+    }
+
+    /** Thiếu tham số/part/header, sai kiểu tham số, body không đọc được, không phải multipart → 400. */
+    @ExceptionHandler({MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
+            MissingRequestHeaderException.class, MethodArgumentTypeMismatchException.class,
+            HttpMessageNotReadableException.class, MultipartException.class,
+            HandlerMethodValidationException.class})
+    ProblemDetail handleBadRequest(Exception e) {
+        log.debug("Bad request: {}", e.getMessage());
+        String detail = e instanceof HttpMessageNotReadableException
+                ? "Body không đúng định dạng JSON hoặc sai kiểu dữ liệu"
+                : e instanceof MultipartException
+                ? "Request phải là multipart/form-data"
+                : e instanceof MethodArgumentTypeMismatchException mismatch
+                ? "Tham số '" + mismatch.getName() + "' sai kiểu dữ liệu"
+                : e instanceof HandlerMethodValidationException
+                ? "Validation failed"
+                : e.getMessage();
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    ProblemDetail handleResponseStatus(ResponseStatusException e) {
+        HttpStatusCode status = e.getStatusCode();
+        return ProblemDetail.forStatusAndDetail(status, e.getReason() != null ? e.getReason() : e.getMessage());
     }
 
     /**

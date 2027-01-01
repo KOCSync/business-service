@@ -8,7 +8,6 @@ import com.influencer.business.core.domain.exception.ReviewStateConflictExceptio
 import com.influencer.business.core.domain.exception.UpstreamServiceException;
 import com.influencer.business.core.domain.model.BusinessCertificate;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -164,15 +163,57 @@ class CertificateControllerRequestTest extends RequestTestBase {
         }
 
         @Test
-        void partWithoutContentType_fallsBackToOctetStream_201() throws Exception {
+        void partWithoutContentType_400() throws Exception {
+            // Không có content-type → không kiểm được loại file → từ chối (whitelist kiểm cả content-type lẫn đuôi).
             mvc.perform(multipart(BASE).file(new MockMultipartFile("file", "a.pdf", null, new byte[10]))
                             .param("name", "A").with(business()))
-                    .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.fileType").value("application/octet-stream"));
+                    .andExpect(status().isBadRequest());
+            verify(fileStorage, never()).save(anyString(), any(), anyLong());
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"../../etc/passwd", "..\\..\\windows\\win.ini", "/abs/path/x.pdf"})
+        @CsvSource({
+                "a.pdf, application/pdf, application/pdf",
+                "a.PDF, application/pdf, application/pdf",
+                "a.jpg, image/jpeg, image/jpeg",
+                "a.jpeg, IMAGE/JPEG, image/jpeg",
+                "a.png, image/png, image/png",
+                "a.webp, image/webp; charset=binary, image/webp"
+        })
+        void allowedFileType_201_normalizedContentType(String filename, String contentType, String stored)
+                throws Exception {
+            mvc.perform(multipart(BASE).file(file(filename, contentType, 10))
+                            .param("name", "A").with(business()))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.fileType").value(stored));
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "virus.exe, application/pdf",          // đuôi lạ, content-type hợp lệ
+                "a.pdf, text/html",                    // đuôi hợp lệ, content-type lạ
+                "a.png, application/pdf",              // cả hai hợp lệ nhưng không khớp cặp
+                "noextension, application/pdf",
+                "a.pdf, application/octet-stream",
+                "a.pdf.exe, application/pdf"
+        })
+        void contentTypeAndExtensionMustBothMatch_400(String filename, String contentType) throws Exception {
+            mvc.perform(multipart(BASE).file(file(filename, contentType, 10))
+                            .param("name", "A").with(business()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Chỉ nhận file PDF, JPG, PNG hoặc WEBP"));
+            verify(fileStorage, never()).save(anyString(), any(), anyLong());
+        }
+
+        @Test
+        void nameExactly200_201() throws Exception {
+            mvc.perform(multipart(BASE).file(file("a.pdf", "application/pdf", 10))
+                            .param("name", repeat('n', 200)).with(business()))
+                    .andExpect(status().isCreated());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"../../etc/passwd.pdf", "..\\..\\windows\\win.pdf", "/abs/path/x.pdf"})
         void pathTraversalFilename_sanitized(String filename) throws Exception {
             mvc.perform(multipart(BASE).file(file(filename, "application/pdf", 10))
                             .param("name", "A").with(business()))
@@ -183,13 +224,13 @@ class CertificateControllerRequestTest extends RequestTestBase {
             assertThat(path.getValue().split("/")).hasSize(3);
         }
 
-        @Disabled("BUG: request không phải multipart (JSON) → MultipartException không có handler → 500 "
-                + "thay vì 400 (CertificateController.java:103, GlobalExceptionHandler thiếu MultipartException)")
         @Test
         void notMultipartRequest_400() throws Exception {
             mvc.perform(post(BASE).param("name", "A").contentType(MediaType.APPLICATION_JSON).content("{}")
                             .with(business()))
-                    .andExpect(status().isBadRequest());
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Request phải là multipart/form-data"));
+            verifyNoInteractions(fileStorage);
         }
 
         @Test
@@ -212,8 +253,6 @@ class CertificateControllerRequestTest extends RequestTestBase {
             verifyNoInteractions(fileStorage);
         }
 
-        @Disabled("BUG: upload multipart không giới hạn loại file — .exe/.html/.js vẫn 201 và được lưu "
-                + "(CertificateController.java:101-111, CertificateService.java:68 chỉ kiểm fileType khác rỗng)")
         @ParameterizedTest
         @CsvSource({
                 "virus.exe, application/x-msdownload",
@@ -228,13 +267,12 @@ class CertificateControllerRequestTest extends RequestTestBase {
             verify(fileStorage, never()).save(anyString(), any(), anyLong());
         }
 
-        @Disabled("BUG: name ở multipart không giới hạn độ dài (from-upload có @Size(max=200)) — "
-                + "tên 201+ ký tự chỉ bị chặn ở DB nếu cột giới hạn (CertificateController.java:102)")
         @Test
         void nameTooLong_shouldBe400() throws Exception {
             mvc.perform(multipart(BASE).file(file("a.pdf", "application/pdf", 10))
                             .param("name", repeat('n', 201)).with(business()))
                     .andExpect(status().isBadRequest());
+            verify(fileStorage, never()).save(anyString(), any(), anyLong());
         }
     }
 
@@ -642,8 +680,6 @@ class CertificateControllerRequestTest extends RequestTestBase {
                     .andExpect(status().isBadRequest());
         }
 
-        @Disabled("BUG: signed URL được thiết kế mở KHÔNG cần JWT (javadoc CertificateController.java:152) "
-                + "nhưng SecurityConfig.java:68 anyRequest().authenticated() → 401 khi mở link")
         @Test
         void validSignature_withoutJwt_shouldBe200() throws Exception {
             when(fileStorage.verifySignedUrl(eq(PATH), any(), eq("good"))).thenReturn(true);
@@ -652,8 +688,30 @@ class CertificateControllerRequestTest extends RequestTestBase {
                     .andExpect(status().isOk());
         }
 
-        @Disabled("BUG: file không tồn tại → LocalFileStorageAdapter ném UncheckedIOException, controller chỉ "
-                + "bắt IOException (CertificateController.java:170) → 500 thay vì 404")
+        @Test
+        void badSignature_withoutJwt_stillForbidden() throws Exception {
+            when(fileStorage.verifySignedUrl(any(), any(), any())).thenReturn(false);
+            mvc.perform(get(BASE + "/file").param("path", PATH).param("exp", "1893456000").param("sig", "bad"))
+                    .andExpect(status().isForbidden());
+            verify(fileStorage, never()).open(any());
+        }
+
+        @Test
+        void missingSig_withoutJwt_400() throws Exception {
+            mvc.perform(get(BASE + "/file").param("path", PATH).param("exp", "1893456000"))
+                    .andExpect(status().isBadRequest());
+            verify(fileStorage, never()).open(any());
+        }
+
+        @Test
+        void otherIoError_notTreatedAs404() throws Exception {
+            when(fileStorage.verifySignedUrl(any(), any(), any())).thenReturn(true);
+            when(fileStorage.open(PATH)).thenThrow(new UncheckedIOException(new java.io.IOException("disk")));
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> mvc.perform(get(BASE + "/file")
+                            .param("path", PATH).param("exp", "1893456000").param("sig", "good")))
+                    .hasRootCauseInstanceOf(java.io.IOException.class);
+        }
+
         @Test
         void fileMissing_shouldBe404() throws Exception {
             when(fileStorage.verifySignedUrl(any(), any(), any())).thenReturn(true);

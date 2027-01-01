@@ -18,7 +18,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -33,6 +35,17 @@ public class CertificateService implements ManageCertificateUseCase {
     /** Giới hạn file — tránh lạm dụng storage. */
     private static final int MAX_FILE_BYTES = 5 * 1024 * 1024;
     private static final Duration SIGNED_URL_TTL = Duration.ofMinutes(5);
+    /** Khớp cột business_certificates.name (length = 200) và @Size của from-upload. */
+    private static final int MAX_NAME_LENGTH = 200;
+    /**
+     * Loại file giấy chứng nhận được nhận qua multipart: content-type → các đuôi hợp lệ.
+     * Kiểm CẢ content-type lẫn đuôi (và phải khớp cặp) — chặn .exe/.html/.js... lưu lên storage.
+     */
+    private static final Map<String, Set<String>> ALLOWED_TYPES = Map.of(
+            "application/pdf", Set.of("pdf"),
+            "image/jpeg", Set.of("jpg", "jpeg"),
+            "image/png", Set.of("png"),
+            "image/webp", Set.of("webp"));
 
     private final CertificateRepositoryPort certificateRepository;
     private final FileStoragePort fileStorage;
@@ -68,17 +81,22 @@ public class CertificateService implements ManageCertificateUseCase {
         if (command.fileType() == null || command.fileType().isBlank()) {
             throw new IllegalArgumentException("fileType is required");
         }
+        if (command.name().trim().length() > MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException("name tối đa " + MAX_NAME_LENGTH + " ký tự");
+        }
+        String fileType = normalizeContentType(command.fileType());
+        String safeFilename = sanitizeFilename(command.originalFilename());
+        requireAllowedType(fileType, safeFilename);
 
         // SEC-8/BR-8.4 — lưu file lên object storage (MinIO/S3), DB chỉ giữ metadata + object key.
         // ByteArrayInputStream.close() la no-op — khong can try-with-resources.
         UUID certId = UUID.randomUUID();
-        String safeFilename = sanitizeFilename(command.originalFilename());
         String relativePath = actor.businessProfileId() + "/" + certId + "/" + safeFilename;
         fileStorage.save(relativePath, new ByteArrayInputStream(command.fileData()),
                 command.fileData().length);
 
         BusinessCertificate saved = certificateRepository.save(BusinessCertificate.create(
-                certId, actor.businessProfileId(), command.name().trim(), command.fileType(),
+                certId, actor.businessProfileId(), command.name().trim(), fileType,
                 relativePath, command.fileData().length, clock.instant()));
         auditLog.append(BusinessAuditLog.append(actor.businessProfileId(),
                 BusinessAuditLog.ENTITY_CERTIFICATE, saved.getId(),
@@ -207,6 +225,22 @@ public class CertificateService implements ManageCertificateUseCase {
     }
 
     /** Đổi tên file bất kỳ sang tên an toàn — lowercase, không path separator. */
+    /** "Image/JPEG; charset=x" → "image/jpeg". */
+    private static String normalizeContentType(String contentType) {
+        int semicolon = contentType.indexOf(';');
+        String base = semicolon >= 0 ? contentType.substring(0, semicolon) : contentType;
+        return base.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static void requireAllowedType(String contentType, String safeFilename) {
+        Set<String> extensions = ALLOWED_TYPES.get(contentType);
+        int dot = safeFilename.lastIndexOf('.');
+        String extension = dot >= 0 ? safeFilename.substring(dot + 1) : "";
+        if (extensions == null || !extensions.contains(extension)) {
+            throw new IllegalArgumentException("Chỉ nhận file PDF, JPG, PNG hoặc WEBP");
+        }
+    }
+
     private static String sanitizeFilename(String filename) {
         if (filename == null || filename.isBlank()) {
             return "file";
