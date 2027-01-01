@@ -206,6 +206,17 @@ class CertificateControllerRequestTest extends RequestTestBase {
         }
 
         @Test
+        void veryLongFilename_truncatedKeepingExtension_201() throws Exception {
+            mvc.perform(multipart(BASE).file(file(repeat('f', 300) + ".pdf", "application/pdf", 10))
+                            .param("name", "A").with(business()))
+                    .andExpect(status().isCreated());
+            ArgumentCaptor<String> path = ArgumentCaptor.forClass(String.class);
+            verify(fileStorage).save(path.capture(), any(InputStream.class), eq(10L));
+            String stored = path.getValue().substring(path.getValue().lastIndexOf('/') + 1);
+            assertThat(stored).hasSize(100).endsWith(".pdf");
+        }
+
+        @Test
         void nameExactly200_201() throws Exception {
             mvc.perform(multipart(BASE).file(file("a.pdf", "application/pdf", 10))
                             .param("name", repeat('n', 200)).with(business()))

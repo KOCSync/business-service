@@ -37,6 +37,8 @@ public class CertificateService implements ManageCertificateUseCase {
     private static final Duration SIGNED_URL_TTL = Duration.ofMinutes(5);
     /** Khớp cột business_certificates.name (length = 200) và @Size của from-upload. */
     private static final int MAX_NAME_LENGTH = 200;
+    /** Độ dài tối đa tên file lưu trên storage (sau khi làm sạch). */
+    private static final int MAX_FILENAME_LENGTH = 100;
     /**
      * Loại file giấy chứng nhận được nhận qua multipart: content-type → các đuôi hợp lệ.
      * Kiểm CẢ content-type lẫn đuôi (và phải khớp cặp) — chặn .exe/.html/.js... lưu lên storage.
@@ -224,7 +226,6 @@ public class CertificateService implements ManageCertificateUseCase {
         }
     }
 
-    /** Đổi tên file bất kỳ sang tên an toàn — lowercase, không path separator. */
     /** "Image/JPEG; charset=x" → "image/jpeg". */
     private static String normalizeContentType(String contentType) {
         int semicolon = contentType.indexOf(';');
@@ -241,6 +242,11 @@ public class CertificateService implements ManageCertificateUseCase {
         }
     }
 
+    /**
+     * Đổi tên file bất kỳ sang tên an toàn — lowercase, không path separator, tối đa
+     * {@value #MAX_FILENAME_LENGTH} ký tự (cắt phần tên, giữ đuôi) để không vượt giới hạn
+     * tên file của filesystem (255 byte) hay cột file_path varchar(500).
+     */
     private static String sanitizeFilename(String filename) {
         if (filename == null || filename.isBlank()) {
             return "file";
@@ -255,6 +261,11 @@ public class CertificateService implements ManageCertificateUseCase {
         String sanitized = base.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "_");
         if (sanitized.isBlank() || sanitized.equals(".") || sanitized.equals("..")) {
             return "file";
+        }
+        if (sanitized.length() > MAX_FILENAME_LENGTH) {
+            int dot = sanitized.lastIndexOf('.');
+            String extension = dot > 0 && sanitized.length() - dot <= 10 ? sanitized.substring(dot) : "";
+            sanitized = sanitized.substring(0, MAX_FILENAME_LENGTH - extension.length()) + extension;
         }
         return sanitized;
     }
