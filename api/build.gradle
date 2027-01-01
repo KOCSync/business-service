@@ -13,4 +13,6 @@ dependencies {
 
     // MockHttpServletRequest cho unit test interceptor (khong dung Mockito)
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    // MockMvc + jwt() cho test du lieu request dau vao (WebMvcTest slice)
+    testImplementation 'org.springframework.security:spring-security-test'
 }
