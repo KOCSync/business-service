@@ -23,8 +23,8 @@ import java.util.UUID;
  * Entity JPA riêng cho bảng {@code business_certificates} — tách khỏi domain
  * {@code BusinessCertificate} (core) để core không dính JPA.
  *
- * <p>SEC-8/BR-8.4: file lưu trên object storage MinIO/S3 — DB chỉ giữ metadata
- * + object key (file_path), không có cột bytea.
+ * <p>SEC-8/BR-8.4: file nằm trên upload-service (Cloudinary) — DB chỉ giữ metadata
+ * + file_id, không có cột bytea.
  * Mapping thời gian: domain Instant (UTC) ↔ LocalDateTime (timestamp without tz).</p>
  *
  * <p><b>Tenant isolation (A1):</b> Hibernate Filter "tenantFilter" tự thêm
@@ -66,7 +66,7 @@ public class CertificateJpaEntity {
     @Column(name = "file_type", nullable = false, length = 100)
     private String fileType;
 
-    /** Giấy cũ trên object storage; null với giấy nộp qua upload-service. */
+    /** Chỉ còn ở bản ghi cũ từng lưu file trên pod (đã bỏ); giấy mới luôn null. */
     @Column(name = "file_path", length = 500)
     private String filePath;
 

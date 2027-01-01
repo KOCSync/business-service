@@ -26,7 +26,7 @@ PostgreSQL · cấu trúc hexagonal 4 module (`api` / `core` / `infra` / `apps`)
 #              KOC_INTERNAL_SECRET (gọi koc gate BR-0.1),
 #              BUSINESS_INTERNAL_SECRET (service khác gọi /internal — >=16 ký tự),
 #              NOTIFICATION_INTERNAL_SECRET (gọi notification — F15),
-#              STORAGE_SIGNED_URL_SECRET (ký presigned URL certificate)
+#              UPLOAD_INTERNAL_SECRET (gọi upload-service — file giấy chứng nhận)
 
 # 3. Build
 .\gradlew.bat build
@@ -68,13 +68,12 @@ State machine: `PENDING → APPROVED | REJECTED`; hồ sơ REJECTED sửa xong g
 
 ### Giấy chứng nhận — `/api/v1/businesses/certificates`
 
-Doanh nghiệp upload giấy chứng nhận sản phẩm (VD: giấy an toàn thực phẩm)
+Doanh nghiệp nộp giấy chứng nhận sản phẩm (VD: giấy an toàn thực phẩm)
 để chứng minh sản phẩm hợp pháp — **cần ≥ 1 giấy `APPROVED` ("viewable")
 mới được phép mời KOC quảng bá**.
 
 | Method | Path | Role |
 |---|---|---|
-| POST | `` | BUSINESS, ADMIN — upload multipart (`name` + `file`, ≤ 5MB) |
 | GET | `` | BUSINESS, ADMIN — danh sách (không kèm byte file) |
 | GET | `/approved` | BUSINESS, ADMIN — `true/false` (gate trước invite) |
 | PUT | `/{id}/review` | ADMIN — duyệt `APPROVED` / `REJECTED` |
@@ -82,11 +81,6 @@ mới được phép mời KOC quảng bá**.
 | PUT | `/{id}/file` | BUSINESS — thay file giấy chưa duyệt / bị từ chối (về lại `PENDING`) |
 
 ```json
-POST /api/v1/businesses/certificates   (multipart/form-data)
-  name=Giấy ATTT so 12345
-  file=@giay-chung-nhan.jpg
-→ 201 { "id": "...", "status": "PENDING", ... }
-
 PUT /api/v1/businesses/certificates/{id}/review
 { "status": "APPROVED", "notes": "Hợp lệ" }
 → 200 { "status": "APPROVED", "reviewedAt": "..." }
@@ -94,7 +88,7 @@ PUT /api/v1/businesses/certificates/{id}/review
 
 | Lỗi | HTTP | Ý nghĩa |
 |---|---|---|
-| `400` | thiếu `name`/`file`, file > 5MB, status review không hợp lệ |
+| `400` | thiếu `name`/`fileId`, `fileId` sai định dạng, status review không hợp lệ |
 | `403` | chưa tạo hồ sơ doanh nghiệp / không phải ADMIN gọi review |
 | `404` | không tìm thấy giấy chứng nhận |
 | `422` | giấy đã được duyệt trước đó (chỉ duyệt 1 lần) / thay file giấy đã duyệt / file chưa upload xong |
@@ -111,11 +105,10 @@ PUT  /api/v1/businesses/certificates/{id}/file    { "fileId": "<file mới>" }  
 
 Thay file: business attach file mới (sync), ghi đè `file_id` + ghi outbox `business_file_replaced_outbox`
 trong cùng transaction → publisher gửi Kafka `upload.file-replaced` (key = id giấy) → upload-service xoá file cũ
-trên Cloudinary. Giấy cũ lưu trên object storage (`file_path`) thì business xoá trực tiếp, không có event.
+trên Cloudinary. Service không còn lưu file trên pod (đã bỏ local/S3, `file_path` chỉ còn ở bản ghi cũ, không có link xem).
 Env: `UPLOAD_BASE_URL`, `UPLOAD_INTERNAL_SECRET`.
 
-> Trạng thái: `PENDING → APPROVED | REJECTED` — file lưu byte[]
-> trong bảng `business_certificates` (changelog 006).
+> Trạng thái: `PENDING → APPROVED | REJECTED` — bảng `business_certificates` chỉ giữ metadata + `file_id`.
 
 ## Kiểm thử
 

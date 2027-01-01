@@ -16,7 +16,7 @@ import java.util.Map;
  *     period: 1m              # day du capacity sau moi period
  *   rules:                    # thu tu tu yml = thu tu match (LinkedHashMap)
  *     certificate-upload:
- *       match: POST /api/v1/businesses/certificates
+ *       match: POST /api/v1/businesses/certificates/from-upload
  *       limit: { capacity: 10, period: 2m }
  * </pre>
  *

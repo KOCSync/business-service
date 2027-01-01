@@ -19,9 +19,6 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import org.springframework.web.multipart.MultipartException;
-import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -103,23 +100,15 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Không tìm thấy đường dẫn");
     }
 
-    /** File vượt giới hạn servlet (6MB) — cùng thông điệp với guard 5MB của CertificateService. */
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    ProblemDetail handleMaxUpload(MaxUploadSizeExceededException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "File tối đa 5MB");
-    }
-
-    /** Thiếu tham số/part/header, sai kiểu tham số, body không đọc được, không phải multipart → 400. */
-    @ExceptionHandler({MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
+    /** Thiếu tham số/header, sai kiểu tham số, body không đọc được → 400. */
+    @ExceptionHandler({MissingServletRequestParameterException.class,
             MissingRequestHeaderException.class, MethodArgumentTypeMismatchException.class,
-            HttpMessageNotReadableException.class, MultipartException.class,
+            HttpMessageNotReadableException.class,
             HandlerMethodValidationException.class})
     ProblemDetail handleBadRequest(Exception e) {
         log.debug("Bad request: {}", e.getMessage());
         String detail = e instanceof HttpMessageNotReadableException
                 ? "Body không đúng định dạng JSON hoặc sai kiểu dữ liệu"
-                : e instanceof MultipartException
-                ? "Request phải là multipart/form-data"
                 : e instanceof MethodArgumentTypeMismatchException mismatch
                 ? "Tham số '" + mismatch.getName() + "' sai kiểu dữ liệu"
                 : e instanceof HandlerMethodValidationException

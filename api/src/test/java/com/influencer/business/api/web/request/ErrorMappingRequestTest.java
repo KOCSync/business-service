@@ -36,8 +36,8 @@ class ErrorMappingRequestTest extends RequestTestBase {
     }
 
     @Test
-    void multipartEndpoint_wrongContentType_notServerError() throws Exception {
-        mvc.perform(post(CERTS).contentType(MediaType.TEXT_PLAIN).content("x").with(business()))
-                .andExpect(status().isBadRequest());
+    void jsonEndpoint_wrongContentType_415_notServerError() throws Exception {
+        mvc.perform(post(CERTS + "/from-upload").contentType(MediaType.TEXT_PLAIN).content("x").with(business()))
+                .andExpect(status().isUnsupportedMediaType());
     }
 }

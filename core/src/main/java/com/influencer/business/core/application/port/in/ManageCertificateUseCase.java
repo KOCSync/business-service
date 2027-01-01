@@ -11,23 +11,16 @@ import java.util.UUID;
  */
 public interface ManageCertificateUseCase {
 
-    /** fileData = bytes file (≤5MB, guard trong service). */
-    record UploadCommand(String name, String originalFilename, String fileType, byte[] fileData) {
-    }
-
-    /** Upload — tenant lấy từ JWT (BR-8.3); chưa link doanh nghiệp → 403. */
-    BusinessCertificate upload(Actor actor, UploadCommand command);
-
     /** fileId = file đã upload + complete trên upload-service (purpose BUSINESS_CERTIFICATE). */
     record FromUploadCommand(String name, UUID fileId) {
     }
 
-    /** Nộp giấy bằng file đã tải lên upload-service. */
+    /** Nộp giấy bằng file đã tải lên upload-service — tenant lấy từ JWT (BR-8.3); chưa link doanh nghiệp → 403. */
     BusinessCertificate submitFromUpload(Actor actor, FromUploadCommand command);
 
     /**
-     * Thay file của giấy (PENDING / REJECTED → PENDING, chờ duyệt lại). File cũ bị xoá:
-     * trên upload-service qua event upload.file-replaced, trên object storage thì xoá trực tiếp.
+     * Thay file của giấy (PENDING / REJECTED → PENDING, chờ duyệt lại). File cũ trên
+     * upload-service bị xoá qua event upload.file-replaced.
      */
     BusinessCertificate replaceFile(Actor actor, UUID certificateId, UUID newFileId);
 

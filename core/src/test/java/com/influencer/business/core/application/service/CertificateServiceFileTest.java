@@ -4,7 +4,6 @@ import com.influencer.business.core.application.port.in.Actor;
 import com.influencer.business.core.application.port.in.ManageCertificateUseCase.FromUploadCommand;
 import com.influencer.business.core.application.port.out.BusinessAuditLogPort;
 import com.influencer.business.core.application.port.out.CertificateRepositoryPort;
-import com.influencer.business.core.application.port.out.FileStoragePort;
 import com.influencer.business.core.application.port.out.UploadFilePort;
 import com.influencer.business.core.domain.event.FileReplacedEvent;
 import com.influencer.business.core.domain.exception.CertificateNotFoundException;
@@ -15,7 +14,6 @@ import com.influencer.business.core.domain.model.BusinessCertificate;
 import com.influencer.business.core.domain.model.UserRole;
 import org.junit.jupiter.api.Test;
 
-import java.io.InputStream;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -40,10 +38,9 @@ class CertificateServiceFileTest {
 
     private final Repo repo = new Repo();
     private final Uploads uploads = new Uploads();
-    private final Storage storage = new Storage();
     private final List<BusinessAuditLog> audit = new ArrayList<>();
     private final BusinessAuditLogPort auditPort = audit::add;
-    private final CertificateService service = new CertificateService(repo, storage, auditPort, CLOCK, uploads);
+    private final CertificateService service = new CertificateService(repo, auditPort, CLOCK, uploads);
 
     @Test
     void submitFromUpload_attachesThenSavesWithVerifiedType() {
@@ -90,21 +87,21 @@ class CertificateServiceFileTest {
         assertThat(e.entityId()).isEqualTo(cert.getId());
         assertThat(e.ownerUserId()).isEqualTo(USER);
         assertThat(repo.previous).containsExactly(oldFile + "|null");
-        assertThat(storage.deleted).isEmpty();
         assertThat(audit).extracting(BusinessAuditLog::getEventType)
                 .containsExactly(BusinessAuditEventType.CERTIFICATE_FILE_REPLACED);
     }
 
     @Test
-    void replaceFile_legacyCert_deletesStorageObjectNoEvent() {
+    void replaceFile_legacyCert_switchesToUploadServiceNoEvent() {
         BusinessCertificate cert = repo.put(BusinessCertificate.restore(UUID.randomUUID(), BIZ, "G", "image/png",
                 "biz/c/old.png", null, 10, BusinessCertificate.STATUS_PENDING, CLOCK.instant(), null, null));
 
         BusinessCertificate saved = service.replaceFile(actor, cert.getId(), UUID.randomUUID());
 
         assertThat(saved.getFilePath()).isNull();
+        assertThat(saved.getFileId()).isNotNull();
         assertThat(repo.events).containsExactly((FileReplacedEvent) null);
-        assertThat(storage.deleted).containsExactly("biz/c/old.png");
+        assertThat(repo.previous).containsExactly("null|biz/c/old.png");
     }
 
     @Test
@@ -187,15 +184,5 @@ class CertificateServiceFileTest {
 
         @Override public String signedUrl(UUID fileId, Duration ttl) { return "https://x/" + fileId; }
         @Override public void delete(UUID fileId) { deleted.add(fileId); }
-    }
-
-    private static final class Storage implements FileStoragePort {
-        final List<String> deleted = new ArrayList<>();
-
-        @Override public String save(String relativePath, InputStream data, long contentLength) { return relativePath; }
-        @Override public String getSignedUrl(String relativePath, Duration ttl) { return null; }
-        @Override public void delete(String relativePath) { deleted.add(relativePath); }
-        @Override public InputStream open(String relativePath) { return null; }
-        @Override public boolean verifySignedUrl(String relativePath, Instant expiresAt, String signature) { return false; }
     }
 }

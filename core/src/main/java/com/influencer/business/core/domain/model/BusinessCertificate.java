@@ -11,11 +11,11 @@ import java.util.UUID;
  * upload để chứng minh sản phẩm hợp pháp trước khi quảng bá qua KOC.
  *
  * <p>Trạng thái: PENDING → APPROVED / REJECTED (ADMIN duyệt — chỉ duyệt được
- * 1 lần). File lưu trên object storage MinIO/S3 (SEC-8/BR-8.4) — DB chỉ giữ
- * metadata + object key (filePath), KHÔNG lưu byte[].</p>
+ * 1 lần). File nằm trên upload-service (Cloudinary, SEC-8/BR-8.4) — DB chỉ giữ
+ * metadata + {@code fileId}, KHÔNG lưu byte[].</p>
  *
- * <p>Giấy mới nộp qua upload-service (Cloudinary): {@code fileId} thay cho {@code filePath}.
- * Bản ghi cũ vẫn có filePath. Đúng một trong hai khác null.</p>
+ * <p>{@code filePath} chỉ còn để đọc bản ghi cũ từng lưu file trên pod (đã bỏ, không còn link xem);
+ * thay file sẽ chuyển giấy đó sang {@code fileId}. Đúng một trong hai khác null.</p>
  */
 public class BusinessCertificate {
 
@@ -52,15 +52,6 @@ public class BusinessCertificate {
         this.submittedAt = Objects.requireNonNull(submittedAt, "submittedAt");
         this.reviewedAt = reviewedAt;
         this.reviewNotes = reviewNotes;
-    }
-
-    public static BusinessCertificate create(UUID id, UUID businessProfileId, String name,
-                                             String fileType, String filePath, long fileSize,
-                                             Instant now) {
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(now, "now");
-        return new BusinessCertificate(id, businessProfileId, name, fileType,
-                Objects.requireNonNull(filePath, "filePath"), null, fileSize, STATUS_PENDING, now, null, null);
     }
 
     /** Giấy nộp qua upload-service: file đã attach vào {@code id} trước khi tạo bản ghi. */
@@ -108,6 +99,11 @@ public class BusinessCertificate {
         }
         if (!STATUS_APPROVED.equals(newStatus) && !STATUS_REJECTED.equals(newStatus)) {
             throw new IllegalArgumentException("Trạng thái duyệt phải là APPROVED hoặc REJECTED");
+        }
+        if (STATUS_APPROVED.equals(newStatus) && fileId == null) {
+            // Giấy cũ từng lưu file trên pod (đã bỏ): không còn file để xem → chỉ được từ chối để doanh nghiệp nộp lại
+            throw new DomainRuleViolationException(
+                    "Giấy chứng nhận không còn file để xem — từ chối để doanh nghiệp thay file");
         }
         this.status = newStatus;
         this.reviewedAt = now;
