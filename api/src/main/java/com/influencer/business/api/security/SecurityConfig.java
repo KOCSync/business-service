@@ -65,6 +65,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(PUBLIC_URLS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/internal/**").permitAll()
+                        // Link tải giấy chứng nhận ký HMAC + hạn 5 phút (SEC-8): mở không cần JWT,
+                        // controller vẫn bắt buộc chữ ký hợp lệ (sai/thiếu → 403/400).
+                        .requestMatchers(HttpMethod.GET, "/api/v1/businesses/certificates/file").permitAll()
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))

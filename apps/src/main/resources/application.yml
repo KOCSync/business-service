@@ -42,6 +42,10 @@ spring:
   jackson:
     mapper:
       accept-case-insensitive-enums: true
+    # Chặn ép kiểu lỏng: 1.5 vào field số nguyên và số thứ tự vào enum → 400.
+    deserialization:
+      accept-float-as-int: false
+      fail-on-numbers-for-enums: true
 
   # Step 10 — producer cho topic business.profile.reviewed (outbox @Scheduled).
   # acks=all + idempotence: khong mat/khong sai thu tu trong phien tay.

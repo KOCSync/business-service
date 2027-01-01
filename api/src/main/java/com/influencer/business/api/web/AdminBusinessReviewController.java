@@ -1,5 +1,6 @@
 package com.influencer.business.api.web;
 
+import com.influencer.business.api.security.JwtSubjects;
 import com.influencer.business.api.security.TokenClaims;
 import com.influencer.business.api.web.dto.BusinessProfileResponse;
 import com.influencer.business.api.web.dto.RejectBusinessProfileRequest;
@@ -42,7 +43,7 @@ public class AdminBusinessReviewController {
     }
 
     private static Actor toAdmin(Jwt jwt) {
-        return new Actor(UUID.fromString(jwt.getSubject()),
+        return new Actor(JwtSubjects.userId(jwt),
                 UserRole.fromCode(jwt.getClaimAsString(TokenClaims.ROLE)), null);
     }
 }

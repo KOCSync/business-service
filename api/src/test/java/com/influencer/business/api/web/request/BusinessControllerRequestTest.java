@@ -225,16 +225,24 @@ class BusinessControllerRequestTest extends RequestTestBase {
         }
 
         @Test
-        void jwtSubjectNotUuid_400() throws Exception {
+        void jwtSubjectNotUuid_401() throws Exception {
             mvc.perform(json(post(BASE), VALID).with(business().jwt(j -> j.subject("not-a-uuid"))))
-                    .andExpect(status().isBadRequest());
+                    .andExpect(status().isUnauthorized());
+            verifyNoInteractions(manageProfile);
+        }
+
+        @Test
+        void jwtWithoutSubject_401() throws Exception {
+            mvc.perform(json(post(BASE), VALID).with(business().jwt(j -> j.claims(c -> c.remove("sub")))))
+                    .andExpect(status().isUnauthorized());
             verifyNoInteractions(manageProfile);
         }
 
         @Test
         void jwtBusinessProfileIdNotUuid_400() throws Exception {
             mvc.perform(json(post(BASE), VALID)
-                            .with(business().jwt(j -> j.claim("business_profile_id", "xyz"))))
+                            .with(business().jwt(j -> j.subject(USER_ID.toString())
+                                    .claim("business_profile_id", "xyz"))))
                     .andExpect(status().isBadRequest());
         }
 

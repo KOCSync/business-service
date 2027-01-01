@@ -1,5 +1,6 @@
 package com.influencer.business.api.web;
 
+import com.influencer.business.api.security.JwtSubjects;
 import com.influencer.business.api.security.TokenClaims;
 import com.influencer.business.api.web.dto.BusinessProfileResponse;
 import com.influencer.business.api.web.dto.CreateBusinessProfileRequest;
@@ -46,7 +47,7 @@ public class BusinessController {
                                           @AuthenticationPrincipal Jwt jwt) {
         // F15: bắt owner từ JWT (sub + email) ngay lúc tạo — phục vụ email duyệt hồ sơ.
         return BusinessProfileResponse.from(manageUseCase.create(toActor(jwt),
-                request.toCommand(UUID.fromString(jwt.getSubject()),
+                request.toCommand(JwtSubjects.userId(jwt),
                         jwt.getClaimAsString(TokenClaims.EMAIL))));
     }
 
@@ -103,7 +104,7 @@ public class BusinessController {
 
     /** Dựng Actor từ JWT do identity-service cấp (tenant boundary BR-8.3). */
     private static Actor toActor(Jwt jwt) {
-        UUID userId = UUID.fromString(jwt.getSubject());
+        UUID userId = JwtSubjects.userId(jwt);
         UserRole role = UserRole.fromCode(jwt.getClaimAsString(TokenClaims.ROLE));
         String businessProfileId = jwt.getClaimAsString(TokenClaims.BUSINESS_PROFILE_ID);
         UUID tenant = businessProfileId != null ? UUID.fromString(businessProfileId) : null;

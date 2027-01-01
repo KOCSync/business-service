@@ -1,5 +1,6 @@
 package com.influencer.business.api.web;
 
+import com.influencer.business.api.security.JwtSubjects;
 import com.influencer.business.api.security.TokenClaims;
 import com.influencer.business.api.web.dto.CertificateFromUploadRequest;
 import com.influencer.business.api.web.dto.CertificateResponse;
@@ -32,7 +33,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.NoSuchFileException;
 import java.io.InputStream;
 import java.time.Duration;
 import java.time.Instant;
@@ -161,15 +165,21 @@ public class CertificateController {
         if (!fileStorage.verifySignedUrl(path, expiresAt, sig)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        try (InputStream stream = fileStorage.open(path)) {
-            return ResponseEntity.ok()
-                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                    .header(HttpHeaders.CONTENT_DISPOSITION,
-                            "attachment; filename=\"" + path.substring(path.lastIndexOf('/') + 1) + "\"")
-                    .body(new InputStreamResource(stream));
-        } catch (IOException e) {
-            return ResponseEntity.notFound().build();
+        InputStream stream;
+        try {
+            stream = fileStorage.open(path);
+        } catch (UncheckedIOException e) {
+            if (e.getCause() instanceof FileNotFoundException || e.getCause() instanceof NoSuchFileException) {
+                return ResponseEntity.notFound().build();
+            }
+            throw e;
         }
+        // Không đóng stream ở đây: ResourceHttpMessageConverter đọc xong rồi tự đóng khi ghi body.
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + path.substring(path.lastIndexOf('/') + 1) + "\"")
+                .body(new InputStreamResource(stream));
     }
 
     /**
@@ -190,7 +200,7 @@ public class CertificateController {
 
     /** Dựng Actor từ JWT do identity-service cấp (tenant boundary BR-8.3). */
     private static Actor toActor(Jwt jwt) {
-        UUID userId = UUID.fromString(jwt.getSubject());
+        UUID userId = JwtSubjects.userId(jwt);
         UserRole role = UserRole.fromCode(jwt.getClaimAsString(TokenClaims.ROLE));
         String businessProfileId = jwt.getClaimAsString(TokenClaims.BUSINESS_PROFILE_ID);
         UUID tenant = businessProfileId != null ? UUID.fromString(businessProfileId) : null;

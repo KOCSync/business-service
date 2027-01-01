@@ -59,8 +59,12 @@ public class UserStatusFilter extends OncePerRequestFilter {
     }
 
     private Optional<String> currentStatus(JwtAuthenticationToken jwtAuth) {
+        String subject = jwtAuth.getToken().getSubject();
+        if (subject == null) {
+            return Optional.empty();   // thiếu sub — controller trả 401
+        }
         try {
-            return statusPort.currentStatus(UUID.fromString(jwtAuth.getToken().getSubject()));
+            return statusPort.currentStatus(UUID.fromString(subject));
         } catch (IllegalArgumentException e) {
             // subject không phải UUID — token lạ; để các lớp sau xử lý, filter không chặn mù.
             return Optional.empty();
