@@ -7,7 +7,6 @@ import com.influencer.business.core.application.port.out.BusinessNotificationPor
 import com.influencer.business.core.application.port.out.BusinessProfileRepositoryPort;
 import com.influencer.business.core.application.port.out.DomainEventPublisher;
 import com.influencer.business.core.application.port.out.CertificateRepositoryPort;
-import com.influencer.business.core.application.port.out.FileStoragePort;
 import com.influencer.business.core.application.port.out.IdentityLinkPort;
 import com.influencer.business.core.application.service.BusinessProfileManagementService;
 import com.influencer.business.core.application.service.BusinessProfileQueryService;
@@ -59,11 +58,10 @@ public class UseCaseConfig {
 
     @Bean
     ManageCertificateUseCase certificateService(CertificateRepositoryPort certificateRepository,
-                                                FileStoragePort fileStorage,
                                                 BusinessAuditLogPort auditLog,
                                                 Clock clock,
                                                 com.influencer.business.core.application.port.out.UploadFilePort uploadFiles) {
-        return new CertificateService(certificateRepository, fileStorage, auditLog, clock, uploadFiles);
+        return new CertificateService(certificateRepository, auditLog, clock, uploadFiles);
     }
 
     @Bean

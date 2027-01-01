@@ -11,10 +11,6 @@ dependencies {
     implementation 'org.springframework:spring-web'
     runtimeOnly 'org.postgresql:postgresql'
 
-    // SEC-8 — S3/MinIO storage cho certificates (S3-compatible, free)
-    implementation platform('software.amazon.awssdk:bom:2.25.0')
-    implementation 'software.amazon.awssdk:s3'
-
     // MockRestServiceServer (RestClient) — jackson serialize request body cho JSON match
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'com.fasterxml.jackson.core:jackson-databind'

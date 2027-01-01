@@ -7,7 +7,6 @@ import com.influencer.business.core.application.port.in.ManageCertificateUseCase
 import com.influencer.business.core.application.port.in.ReviewCertificateUseCase;
 import com.influencer.business.core.application.port.out.BusinessAuditLogPort;
 import com.influencer.business.core.application.port.out.CertificateRepositoryPort;
-import com.influencer.business.core.application.port.out.FileStoragePort;
 import com.influencer.business.core.application.port.out.IdentityStatusPort;
 import com.influencer.business.core.application.port.out.UploadFilePort;
 import com.influencer.business.core.application.service.CertificateService;
@@ -36,7 +35,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
  * (401/403 theo filter chain + @PreAuthorize), use case/port mock bằng Mockito.
  *
  * <p>ManageCertificateUseCase dùng {@link CertificateService} THẬT (port mock) để kiểm guard
- * thiếu file / quá 5MB / thiếu tên; {@link FileStoragePort} là mock → không ghi file ra đĩa.</p>
+ * thiếu tên / thiếu fileId / tenant; UploadFilePort là mock → không gọi upload-service.</p>
  */
 @WebMvcTest
 @Import({SecurityConfig.class, RequestTestBase.CertificateServiceConfig.class})
@@ -66,8 +65,6 @@ abstract class RequestTestBase {
     @MockitoBean
     ReviewCertificateUseCase reviewCertificate;
     @MockitoBean
-    FileStoragePort fileStorage;
-    @MockitoBean
     UploadFilePort uploadFiles;
     @MockitoBean
     CertificateRepositoryPort certificateRepository;
@@ -85,11 +82,10 @@ abstract class RequestTestBase {
 
         @Bean
         ManageCertificateUseCase manageCertificateUseCase(CertificateRepositoryPort repository,
-                                                          FileStoragePort storage,
                                                           BusinessAuditLogPort audit,
                                                           Clock clock,
                                                           UploadFilePort uploads) {
-            return new CertificateService(repository, storage, audit, clock, uploads);
+            return new CertificateService(repository, audit, clock, uploads);
         }
     }
 
