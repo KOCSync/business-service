@@ -100,6 +100,11 @@ public class BusinessCertificate {
         if (!STATUS_APPROVED.equals(newStatus) && !STATUS_REJECTED.equals(newStatus)) {
             throw new IllegalArgumentException("Trạng thái duyệt phải là APPROVED hoặc REJECTED");
         }
+        if (STATUS_APPROVED.equals(newStatus) && fileId == null) {
+            // Giấy cũ từng lưu file trên pod (đã bỏ): không còn file để xem → chỉ được từ chối để doanh nghiệp nộp lại
+            throw new DomainRuleViolationException(
+                    "Giấy chứng nhận không còn file để xem — từ chối để doanh nghiệp thay file");
+        }
         this.status = newStatus;
         this.reviewedAt = now;
         this.reviewNotes = notes;

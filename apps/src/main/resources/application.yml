@@ -111,6 +111,11 @@ app:
         limit:
           capacity: 10     # burst 10 file, ~5 phut moi file
           period: 2m
+      certificate-replace-file:
+        match: PUT /api/v1/businesses/certificates/*/file
+        limit:
+          capacity: 10     # cung muc voi nop giay moi
+          period: 2m
       certificate-review:
         match: PUT /api/v1/businesses/certificates/*/review
         limit:
