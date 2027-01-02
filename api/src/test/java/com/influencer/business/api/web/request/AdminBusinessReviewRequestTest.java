@@ -93,6 +93,15 @@ class AdminBusinessReviewRequestTest extends RequestTestBase {
         verifyNoInteractions(manageProfile);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"reason\":123}", "{\"reason\":false}"})
+    void reject_reasonNotString_400(String body) throws Exception {
+        mvc.perform(post(BASE + PROFILE_ID + "/reject").contentType(MediaType.APPLICATION_JSON)
+                        .content(body).with(admin()))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(manageProfile);
+    }
+
     @Test
     void reject_reason500_ok_501_400() throws Exception {
         when(manageProfile.reject(any(), any(), any())).thenReturn(profile());

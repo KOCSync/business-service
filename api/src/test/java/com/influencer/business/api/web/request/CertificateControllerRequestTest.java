@@ -120,6 +120,15 @@ class CertificateControllerRequestTest extends RequestTestBase {
                     .andExpect(jsonPath("$.errors.name").exists());
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {"123", "1.5", "true"})
+        void nameNumberOrBoolean_400_notCoerced(String name) throws Exception {
+            mvc.perform(json(post(BASE + "/from-upload"), "{\"name\":" + name + ",\"fileId\":\"" + FILE_ID + "\"}")
+                            .with(business()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Body không đúng định dạng JSON hoặc sai kiểu dữ liệu"));
+        }
+
         @Test
         void fileIdNull_400() throws Exception {
             mvc.perform(json(post(BASE + "/from-upload"), "{\"name\":\"A\",\"fileId\":null}").with(business()))
