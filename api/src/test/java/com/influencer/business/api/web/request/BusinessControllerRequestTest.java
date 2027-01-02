@@ -245,15 +245,32 @@ class BusinessControllerRequestTest extends RequestTestBase {
                     .andExpect(status().isBadRequest());
         }
 
-        /** Số vào field chuỗi: Jackson mặc định ép kiểu "123" — hành vi hiện tại, ghi lại để biết. */
+        /** Số hoặc boolean vào field chuỗi → 400, không tự đổi thành chuỗi (StrictJsonMvcConfig). */
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "{\"companyName\":\"A\",\"taxCode\":3123456789}",
+                "{\"companyName\":12345,\"taxCode\":\"0101234567\"}",
+                "{\"companyName\":\"A\",\"taxCode\":3123456789.5}",
+                "{\"companyName\":true}",
+                "{\"companyName\":\"A\",\"industry\":false}",
+                "{\"companyName\":\"A\",\"address\":123}"
+        })
+        void numberOrBooleanIntoStringField_400(String body) throws Exception {
+            mvc.perform(json(post(BASE), body).with(business()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Body không đúng định dạng JSON hoặc sai kiểu dữ liệu"));
+            verifyNoInteractions(manageProfile);
+        }
+
         @Test
-        void numberIntoStringField_coercedByJackson_201() throws Exception {
+        void taxCodeAsString_stillAccepted_201() throws Exception {
             when(manageProfile.create(any(), any())).thenReturn(profile());
-            mvc.perform(json(post(BASE), "{\"companyName\":12345,\"taxCode\":1012345678}").with(business()))
+            mvc.perform(json(post(BASE), "{\"companyName\":\"12345\",\"taxCode\":\"3123456789\"}").with(business()))
                     .andExpect(status().isCreated());
             ArgumentCaptor<CreateCommand> cmd = ArgumentCaptor.forClass(CreateCommand.class);
             verify(manageProfile).create(any(), cmd.capture());
-            assertThat(cmd.getValue().taxCode()).isEqualTo("1012345678");
+            assertThat(cmd.getValue().taxCode()).isEqualTo("3123456789");
+            assertThat(cmd.getValue().companyName()).isEqualTo("12345");
         }
 
         /** MST sai định dạng: phải 10 số hoặc 10 số + "-" + 3 số chi nhánh (sau khi trim). */
@@ -420,6 +437,14 @@ class BusinessControllerRequestTest extends RequestTestBase {
         void updateMine_malformed_400() throws Exception {
             mvc.perform(json(put(BASE + "/mine"), "{\"industry\":").with(business()))
                     .andExpect(status().isBadRequest());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"{\"taxCode\":3123456789}", "{\"companyName\":true}", "{\"industry\":1.5}"})
+        void updateMine_numberOrBooleanIntoString_400(String body) throws Exception {
+            mvc.perform(json(put(BASE + "/mine"), body).with(business()))
+                    .andExpect(status().isBadRequest());
+            verifyNoInteractions(manageProfile);
         }
 
         @Test
